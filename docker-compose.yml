@@ -3,6 +3,8 @@ services:
     image: postgres:17
     container_name: forit-postgres
     restart: unless-stopped
+    networks:
+      - forit-network
 
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -36,6 +38,8 @@ services:
       target: builder
 
     container_name: forit-migration
+    networks:
+      - forit-network
 
     environment:
       DATABASE_URL: ${DATABASE_URL_MIGRATOR}
@@ -67,6 +71,8 @@ services:
       target: builder
 
     container_name: forit-studio
+    networks:
+      - forit-network
 
     environment:
       DATABASE_URL: ${DATABASE_URL_ADMIN}
@@ -76,7 +82,7 @@ services:
         condition: service_completed_successfully
 
     ports:
-      - "5555:5555"
+    - "127.0.0.1:5555:5555"
 
     command:
       [
@@ -99,6 +105,9 @@ services:
       target: production
 
     container_name: forit-backend
+    networks:
+      - forit-network
+
     restart: unless-stopped
 
     environment:
@@ -112,6 +121,10 @@ services:
     depends_on:
       migration:
         condition: service_completed_successfully
+
+networks:
+  forit-network:
+    name: forit-network
 
 volumes:
   postgres_data:
