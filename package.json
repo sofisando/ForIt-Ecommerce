@@ -6,10 +6,6 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "workspaces":[
-    "domain",
-    "apps/*"
-  ],
   "keywords": [],
   "author": "",
   "license": "ISC",

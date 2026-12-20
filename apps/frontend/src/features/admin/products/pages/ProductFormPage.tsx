@@ -1,0 +1,334 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, PackageX } from "lucide-react";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCategories } from "@/features/catalog/hooks/use-products";
+import {
+  ApiError,
+  getErrorMessage,
+  getFieldErrors,
+} from "@/shared/api/client";
+import { Button } from "@/shared/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { ErrorState } from "@/shared/ui/error-state";
+import { Field } from "@/shared/ui/field";
+import { Input } from "@/shared/ui/input";
+import { Select } from "@/shared/ui/select";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { Textarea } from "@/shared/ui/textarea";
+import type { ProductInput } from "../api";
+import { useAdminProduct } from "../hooks/use-admin-products";
+import {
+  useCreateProduct,
+  useUpdateProduct,
+} from "../hooks/use-product-mutations";
+import { parsePrice, productSchema, type ProductFormValues } from "../schemas";
+
+const PRODUCT_FIELDS = [
+  "name",
+  "description",
+  "imageUrl",
+  "price",
+  "categoryId",
+] as const;
+
+export function ProductFormPage() {
+  const { id } = useParams<{ id: string }>();
+  const isEdit = Boolean(id);
+  const navigate = useNavigate();
+  const productQuery = useAdminProduct(isEdit ? id : undefined);
+  const categoriesQuery = useCategories();
+  const createProduct = useCreateProduct();
+  const updateProduct = useUpdateProduct();
+  const isPending = createProduct.isPending || updateProduct.isPending;
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm<ProductFormValues>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      imageUrl: "",
+      price: "",
+      categoryId: "",
+    },
+  });
+
+  useEffect(() => {
+    const product = productQuery.data;
+
+    if (!isEdit || !product) return;
+
+    reset({
+      name: product.name,
+      description: product.description,
+      imageUrl: product.imageUrl,
+      price: String(product.price),
+      categoryId: product.categoryId,
+    });
+  }, [isEdit, productQuery.data, reset]);
+
+  if (isEdit && productQuery.isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (isEdit && productQuery.isError) {
+    const notFound =
+      productQuery.error instanceof ApiError &&
+      productQuery.error.status === 404;
+
+    if (notFound) {
+      return (
+        <EmptyState
+          icon={PackageX}
+          title="Producto no encontrado"
+          description="Puede que se haya eliminado o que el enlace no sea correcto."
+          action={
+            <Button asChild>
+              <Link to="/admin/productos">Volver a productos</Link>
+            </Button>
+          }
+        />
+      );
+    }
+
+    return (
+      <ErrorState
+        title="No pudimos cargar el producto"
+        message={getErrorMessage(productQuery.error)}
+        onRetry={() => void productQuery.refetch()}
+      />
+    );
+  }
+
+  const categories = categoriesQuery.data?.items ?? [];
+
+  const onSubmit = handleSubmit(async (values) => {
+    clearErrors("root");
+
+    const price = parsePrice(values.price);
+
+    if (price === null) {
+      setError("price", { message: "Ingresá un precio válido" });
+      return;
+    }
+
+    const input: ProductInput = {
+      name: values.name.trim(),
+      description: values.description.trim(),
+      imageUrl: values.imageUrl.trim(),
+      price,
+      categoryId: values.categoryId,
+    };
+
+    try {
+      if (isEdit && id) {
+        await updateProduct.mutateAsync({ id, input });
+      } else {
+        await createProduct.mutateAsync(input);
+      }
+
+      navigate("/admin/productos", { replace: true });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setError("root", {
+          message: "El producto ya no existe. Puede haber sido eliminado.",
+        });
+        return;
+      }
+
+      const serverErrors = getFieldErrors(error);
+      let applied = false;
+
+      for (const field of PRODUCT_FIELDS) {
+        if (serverErrors[field]) {
+          setError(field, { type: "server", message: serverErrors[field] });
+          applied = true;
+        }
+      }
+
+      if (!applied) {
+        setError("root", { message: getErrorMessage(error) });
+      }
+    }
+  });
+
+  const rootError = errors.root?.message;
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/admin/productos"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 transition-colors hover:text-ink-900"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Volver a productos
+      </Link>
+
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight text-ink-950 sm:text-3xl">
+          {isEdit ? "Editar producto" : "Nuevo producto"}
+        </h1>
+        <p className="text-sm text-ink-500">
+          {isEdit
+            ? "Actualizá los datos del producto."
+            : "Completá los datos para agregarlo al catálogo."}
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Datos del producto</CardTitle>
+          <CardDescription>
+            Los textos se muestran como texto plano en el catálogo.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-5" onSubmit={onSubmit} noValidate>
+            {rootError && (
+              <div
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                role="alert"
+              >
+                {rootError}
+              </div>
+            )}
+
+            <Field
+              label="Nombre"
+              htmlFor="product-name"
+              error={errors.name?.message}
+              required
+            >
+              <Input
+                id="product-name"
+                type="text"
+                maxLength={120}
+                placeholder="Ej.: Notebook ForIt Air 14"
+                {...register("name")}
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Precio"
+                htmlFor="product-price"
+                error={errors.price?.message}
+                hint="Mayor a 0, hasta 2 decimales. Usá punto o coma."
+                required
+              >
+                <Input
+                  id="product-price"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="1299.99"
+                  {...register("price")}
+                />
+              </Field>
+
+              <Field
+                label="Categoría"
+                htmlFor="product-category"
+                error={errors.categoryId?.message}
+                required
+              >
+                <Select
+                  id="product-category"
+                  disabled={categoriesQuery.isLoading}
+                  {...register("categoryId")}
+                >
+                  <option value="">
+                    {categoriesQuery.isLoading
+                      ? "Cargando categorías..."
+                      : "Elegí una categoría"}
+                  </option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            {categoriesQuery.isError && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <span>No pudimos cargar las categorías.</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void categoriesQuery.refetch()}
+                >
+                  Reintentar
+                </Button>
+              </div>
+            )}
+
+            <Field
+              label="URL de imagen"
+              htmlFor="product-image"
+              error={errors.imageUrl?.message}
+              hint="Opcional. Solo URLs http/https; si queda vacía se muestra un placeholder."
+            >
+              <Input
+                id="product-image"
+                type="url"
+                inputMode="url"
+                placeholder="https://..."
+                {...register("imageUrl")}
+              />
+            </Field>
+
+            <Field
+              label="Descripción"
+              htmlFor="product-description"
+              error={errors.description?.message}
+              required
+            >
+              <Textarea
+                id="product-description"
+                rows={5}
+                maxLength={2000}
+                placeholder="Características principales del producto..."
+                {...register("description")}
+              />
+            </Field>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
+              <Button asChild variant="secondary">
+                <Link to="/admin/productos">Cancelar</Link>
+              </Button>
+              <Button type="submit" disabled={isPending}>
+                {isPending
+                  ? "Guardando..."
+                  : isEdit
+                    ? "Guardar cambios"
+                    : "Crear producto"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,75 @@
+import type { RouteObject } from "react-router-dom";
+import { RootLayout } from "./RootLayout";
+import { AdminLayout } from "./layouts/AdminLayout";
+import { AuthLayout } from "./layouts/AuthLayout";
+import { PublicLayout } from "./layouts/PublicLayout";
+import { ForbiddenPage } from "./pages/ForbiddenPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { RouteErrorPage } from "./pages/RouteErrorPage";
+import { AccountPage } from "@/features/account/pages/AccountPage";
+import { AdminCategoriesPage } from "@/features/admin/categories/pages/AdminCategoriesPage";
+import { AdminDashboardPage } from "@/features/admin/pages/AdminDashboardPage";
+import { AdminProductsPage } from "@/features/admin/products/pages/AdminProductsPage";
+import { ProductFormPage } from "@/features/admin/products/pages/ProductFormPage";
+import { RequireRole } from "@/features/auth/guards";
+import { LoginPage } from "@/features/auth/pages/LoginPage";
+import { RegisterPage } from "@/features/auth/pages/RegisterPage";
+import { CartPage } from "@/features/cart/pages/CartPage";
+import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
+import { ProductDetailPage } from "@/features/catalog/pages/ProductDetailPage";
+
+export const routes: RouteObject[] = [
+  {
+    element: <RootLayout />,
+    errorElement: <RouteErrorPage />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          { path: "/login", element: <LoginPage /> },
+          { path: "/registro", element: <RegisterPage /> },
+        ],
+      },
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: "/", element: <CatalogPage /> },
+          { path: "/productos/:id", element: <ProductDetailPage /> },
+          {
+            path: "/carrito",
+            element: (
+              <RequireRole roles={["CLIENT"]} fallback="/admin">
+                <CartPage />
+              </RequireRole>
+            ),
+          },
+          {
+            path: "/mi-cuenta",
+            element: (
+              <RequireRole roles={["CLIENT"]} fallback="/admin">
+                <AccountPage />
+              </RequireRole>
+            ),
+          },
+        ],
+      },
+      {
+        path: "/admin",
+        element: (
+          <RequireRole roles={["ADMIN"]} fallback="/sin-permiso">
+            <AdminLayout />
+          </RequireRole>
+        ),
+        children: [
+          { index: true, element: <AdminDashboardPage /> },
+          { path: "productos", element: <AdminProductsPage /> },
+          { path: "productos/nuevo", element: <ProductFormPage /> },
+          { path: "productos/:id/editar", element: <ProductFormPage /> },
+          { path: "categorias", element: <AdminCategoriesPage /> },
+        ],
+      },
+      { path: "/sin-permiso", element: <ForbiddenPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];

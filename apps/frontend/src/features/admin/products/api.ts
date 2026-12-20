@@ -1,0 +1,25 @@
+import { api } from "@/shared/api/client";
+import type { Product } from "@/shared/api/types";
+
+export interface ProductInput {
+  name: string;
+  description: string;
+  imageUrl: string;
+  price: number;
+  categoryId: string;
+}
+
+export function createProduct(input: ProductInput): Promise<Product> {
+  return api.post<Product>("/products/create", input);
+}
+
+export function updateProduct(
+  id: string,
+  input: Partial<ProductInput>,
+): Promise<Product> {
+  return api.patch<Product>(`/products/update/${encodeURIComponent(id)}`, input);
+}
+
+export function deleteProduct(id: string): Promise<void> {
+  return api.delete<void>(`/products/delete/${encodeURIComponent(id)}`);
+}

@@ -1,6 +1,6 @@
 packages:
   - "domain"
-  - "apps/*"
+  - "apps/backend"
 
 # minimumReleaseAge: 4320
 

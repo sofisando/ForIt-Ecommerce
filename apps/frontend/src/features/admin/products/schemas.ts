@@ -1,0 +1,64 @@
+import { z } from "zod";
+
+export function parsePrice(value: string): number | null {
+  const normalized = value.trim().replace(",", ".");
+
+  if (!normalized) return null;
+
+  const parsed = Number(normalized);
+
+  if (!Number.isFinite(parsed)) return null;
+
+  return parsed;
+}
+
+function hasMaxTwoDecimals(value: number): boolean {
+  const cents = value * 100;
+  return Math.abs(cents - Math.round(cents)) < 1e-6;
+}
+
+function isValidImageUrl(value: string): boolean {
+  if (value === "") return true;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const productSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Ingresá el nombre del producto")
+    .max(120, "Máximo 120 caracteres"),
+  description: z
+    .string()
+    .trim()
+    .min(1, "Ingresá una descripción")
+    .max(2000, "Máximo 2000 caracteres"),
+  imageUrl: z
+    .string()
+    .trim()
+    .refine(
+      isValidImageUrl,
+      "Usá una URL http/https válida o dejalo vacío",
+    ),
+  price: z
+    .string()
+    .trim()
+    .min(1, "Ingresá un precio")
+    .refine((value) => {
+      const parsed = parsePrice(value);
+      return parsed !== null && parsed > 0;
+    }, "Ingresá un precio mayor a 0")
+    .refine((value) => {
+      const parsed = parsePrice(value);
+      return parsed === null || hasMaxTwoDecimals(parsed);
+    }, "El precio admite hasta 2 decimales"),
+  categoryId: z.string().min(1, "Elegí una categoría"),
+});
+
+export type ProductFormValues = z.infer<typeof productSchema>;
