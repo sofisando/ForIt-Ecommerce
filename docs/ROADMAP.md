@@ -10,7 +10,7 @@ El detalle de bugs/pendientes concretos vive en `docs/implementacion.md`; el est
 - **No agregar dependencias sin consultar** (backend y frontend).
 - **No usar MinIO.** El objetivo es desplegar en servicios gratuitos; MinIO es self-hosted y necesita servidor + disco persistente. Alternativas de storage a evaluar más adelante (R2/Supabase/Cloudinary).
 - **Mantenibilidad > velocidad.** Casos de uso chicos, contratos claros, tests donde aportan, sin abstracciones innecesarias.
-- **Cambios locales protegidos.** `apps/frontend/` sigue sin trackear; no commitear ni borrar sin pedido explícito.
+- **Cambios locales protegidos.** El frontend nuevo está trackeado en la rama `add_frontend` (commits locales, push pendiente); no commitear ni borrar cambios nuevos sin pedido explícito. El legacy en `legacy/frontend-legacy/` sigue ignorado por git.
 - **Desarrollo local; Docker para producción/pruebas de integración (2026-12-19).** El día a día usa PostgreSQL local (`for_it`, usuario `sofi`) + backend/frontend locales. Docker (PostgreSQL 17, roles `forit_*`, imágenes) se retoma recién cuando se quiera probar como producción; no se reconstruyen imágenes en cada cambio.
 
 ## Estilo de acompañamiento esperado
@@ -56,17 +56,20 @@ Objetivo: que la API tenga un contrato limpio y consistente antes de que el fron
 
 ### Fase 1 — Frontend base (cascarón nuevo)
 
+> Estado (2026-12-20): **implementado en código** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`). Build + lint + tests OK. Falta prueba manual en navegador contra backend local/seed (no ejecutada por protocolo de temperatura) y push de la rama `add_frontend` (commits locales ya hechos). Ver `docs/CURRENT_TASK.md`.
+
 Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 
-- [ ] **1.1 Decidir reescritura vs refactor** (ver “Decisiones pendientes”). Antes de tocar nada, definir si se conserva `apps/frontend` como baseline.
-- [ ] **1.2 Definir stack de UI**: Tailwind + shadcn/ui (ya presentes), TypeScript para código nuevo, estado de servidor (evaluar TanStack Query) y formularios (evaluar react-hook-form). **Consultar dependencias.**
-- [ ] **1.3 Layout, navegación y sistema de componentes** (sin Bootstrap CDN, sin React UMD, sin TinyMCE si no se usa).
-- [ ] **1.4 Auth**: login, registro, logout, rehidratación con `/users/me`, guards por rol.
-- [ ] **1.5 Catálogo**: listado, búsqueda, filtro por categoría, detalle.
-- [ ] **1.6 Admin**: CRUD de productos y categorías.
-- [ ] **1.7 Tests mínimos** de componentes/flujo crítico.
+- [x] **1.1 Decidir reescritura vs refactor**: reescritura desde cero aprobada; legacy movido a `legacy/frontend-legacy/` (ignorado por git, solo referencia local).
+- [x] **1.2 Definir stack de UI**: React 19 + TS strict + Vite 6, React Router 7, TanStack Query 5, react-hook-form + zod, Tailwind 4 con tokens propios y primitivas Radix, sonner, lucide-react; Vitest + Testing Library. Dependencias aprobadas por la usuaria.
+- [x] **1.3 Layout, navegación y sistema de componentes**: layouts Public/Auth/Admin, componentes propios en `src/shared/ui`, sin Bootstrap CDN, React UMD ni TinyMCE; rutas en minúscula con layouts anidados.
+- [x] **1.4 Auth**: login, registro, logout, rehidratación con `/users/me`, redirect 401 con `from`, 403 sin logout, guards por rol; ADMIN va a `/admin` y no ve carrito.
+- [x] **1.5 Catálogo**: listado, búsqueda, filtro por categoría, rango de precios, paginación y detalle; filtros en URL; estados loading/empty/error; fallback de imágenes.
+- [x] **1.6 Admin**: dashboard, CRUD de productos y categorías con confirmación de borrado y errores 400/404/409.
+- [x] **1.7 Tests mínimos**: matriz de acceso, redirects por rol, flujo login ADMIN, cliente API 401/403, schemas de auth/producto.
+- [x] **1.8 Carrito y cuenta (adelanto Fase 2 solo con backend actual)**: carrito server-side crear/agregar/ver y mi cuenta (datos + contraseña), dentro de las limitaciones del backend.
 
-**Criterio de salida:** auth + catálogo + admin funcionan contra la API estable, sin workarounds de normalización.
+**Criterio de salida:** auth + catálogo + admin funcionan contra la API estable, sin workarounds de normalización. **Estado:** código y verificación estática/unit pasados; prueba manual en navegador contra backend local pendiente.
 
 ### Fase 2 — Carrito, stock y checkout (slice vertical)
 
@@ -105,7 +108,8 @@ Frontend:
 
 ## Decisiones tomadas
 
-- **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` actual queda como referencia/baseline. Antes de reescribir, decidir si se commitea como baseline (pedir autorización).
+- **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` legacy quedó archivado en `legacy/frontend-legacy/` (ignorado por git) como referencia local.
+- **Frontend nuevo (2026-12-20):** reescritura desde cero con React 19 + TS strict + Vite 6 + Router 7 + TanStack Query 5 + react-hook-form + zod 4 + Tailwind 4 con tokens propios + Radix + sonner + lucide-react; tests con Vitest + Testing Library. Rutas en minúscula con layouts anidados; carrito server-side; filtros en URL; sin Redux ni contextos de carrito/filtros; sin TinyMCE ni HTML crudo.
 - **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
 - **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
 - **Validación (2026-12-19):** zod en la capa de presentación; dependencia aprobada por el usuario.
@@ -117,14 +121,15 @@ Frontend:
 
 1. **Stock**: ¿producto simple o variantes? Recomendación: producto simple primero; variantes solo si hay talles/colores reales.
 2. **Descuentos**: alcance, tipos y reglas de acumulación.
-3. **Stack frontend**: TS, Tailwind/shadcn, React Query, react-hook-form. Confirmar antes de instalar.
+3. **Prueba manual del frontend nuevo** contra backend local y push de la rama `add_frontend` (commits locales hechos; `git push -u origin add_frontend` pendiente).
 4. **Deploy gratuito**: proveedor de frontend, backend, DB y storage (definir antes de Fase 4).
 
 ## Primer paso concreto (recomendado)
 
-1. Fase **0.1–0.6**: **implementada y probada en local** (build dominio/backend, tests unitarios y smoke test de API real).
-2. Docker/roles/PostgreSQL 17: retomar recién para pruebas de integración o antes de desplegar.
-3. Arrancar Fase **1** con el cascarón de frontend nuevo sobre los contratos de `docs/API.md`.
+1. Fases **0.1–0.6** y **1** (frontend nuevo) implementadas; build/lint/tests del frontend OK.
+2. Probar manualmente el frontend nuevo contra el backend local con usuarios demo y cerrar la decisión de commit.
+3. Docker/roles/PostgreSQL 17: retomar recién para pruebas de integración o antes de desplegar.
+4. Fase **2**: completar carrito (update/remove/clear) + stock + checkout/pedidos.
 
 ## Reglas para no descarrilar
 

@@ -4,7 +4,7 @@
 - Node.js 22, TypeScript 5.9 (strict), pnpm 10 (workspaces: `domain`, `apps/*`).
 - Backend: Express 5, cookie-parser, JWT (`jsonwebtoken`), bcryptjs, zod (validación), Prisma 7 + adapter-pg, PostgreSQL 17, Vitest 4.
 - Dominio compartido: `@forit/domain` (workspace).
-- Frontend (`apps/frontend`, **sin trackear en git**): React 18 + Vite 6 + Redux Toolkit + React Router + Tailwind/shadcn. Adaptado al backend actual en rama `add_frontend` (proxy `/api`, `src/api/client.js`, avisos para features sin backend).
+- Frontend nuevo (`apps/frontend`, trackeado en rama `add_frontend`): React 19 + TypeScript strict + Vite 6 + React Router 7 + TanStack Query 5 + react-hook-form 7 + zod 4 + Tailwind 4 (tokens propios en `@theme`) + primitivas Radix + sonner + lucide-react. Tests con Vitest 4 + jsdom + Testing Library. El legacy quedó en `legacy/frontend-legacy/` (ignorado por git, referencia local).
 - Infra local: Docker Compose (`postgres`, `migration`, `backend`, y `studio` en profile `admin`).
 
 ## Mapa de carpetas
@@ -41,7 +41,29 @@ apps/backend/src/
 ├── index-test.ts                Script test:db
 └── dist/                        Build (ignorado por git)
 
-apps/frontend/src/               React: components, pages, guards (AuthGuard/RoleGuard), rutes/Private*, redux/, models/routes.ts, utilities/
+apps/frontend/src/               React 19 + TS strict (nuevo; rama add_frontend)
+├── main.tsx                     Monta QueryClientProvider + RouterProvider + Toaster
+├── app/
+│   ├── routes.tsx               Árbol de rutas (layouts anidados + guards + errorElement)
+│   ├── router.tsx               createBrowserRouter(routes)
+│   ├── RootLayout.tsx           Envuelve las rutas con AuthProvider
+│   ├── query-client.ts          QueryClient (staleTime, reintentos solo 5xx/red)
+│   ├── layouts/                 PublicLayout, AuthLayout, AdminLayout
+│   └── pages/                   ForbiddenPage (403), NotFoundPage (404), RouteErrorPage
+├── features/
+│   ├── auth/                    AuthProvider, auth-context, use-auth, guards, api, schemas, routing, Login/Register
+│   ├── catalog/                 api, hooks (useProducts/useProduct/useCategories), ProductCard/Image/Filters/GridSkeleton, CatalogPage/ProductDetailPage
+│   ├── cart/                    api (create/addItem/getByUserId), hooks (useCart/useAddToCart), AddToCartButton, CartBadge, CartPage
+│   ├── account/                 api (update perfil/changePassword), schemas, ProfileForm, PasswordForm, AccountPage
+│   └── admin/                   dashboard, products (CRUD + form), categories (CRUD + dialog)
+├── shared/
+│   ├── api/                     client.ts (fetch + ApiError + handler 401), types.ts (DTOs), query-keys.ts
+│   ├── lib/                     cn(), format (money/fecha/iniciales)
+│   └── ui/                      Sistema propio: Button, Input, Select, Field, Card, Badge, Dialog, ConfirmDialog, DropdownMenu, Avatar, Table, Pagination, Skeleton, Spinner, EmptyState, ErrorState, PageHeader, Logo
+├── styles/globals.css           Tailwind 4 + tokens @theme + animaciones CSS
+└── test/setup.ts                jest-dom + cleanup
+legacy/frontend-legacy/          Frontend legacy archivado (ignorado por git; solo referencia)
+apps/backend/src/                ver mapa de arriba (index.ts → presentation → application → infra/Prisma)
 docker/postgres/init/            01-create-roles.sh: crea forit_app (DML), forit_migrator (DDL), forit_admin (ALL)
 ```
 
@@ -84,7 +106,8 @@ Respuesta: el controller devuelve JSON (o 204) con un response DTO plano (no la 
 | Tablas, relaciones, enums | `apps/backend/src/infra/prisma/schema.prisma` |
 | JWT / hash / token | `apps/backend/src/infra/services/` |
 | Roles y permisos de DB / Docker | `docker-compose.yml`, `docker/postgres/init/01-create-roles.sh` |
-| UI React | `apps/frontend/src/` (con cautela: sin trackear) |
+| UI React | `apps/frontend/src/` (nuevo; `features/*`, `app/layouts`, `shared/ui`) |
+| Endpoint / contrato que consume el front | `docs/API.md` y `shared/api/types.ts` |
 
 ## Decisiones y particularidades importantes
 
@@ -102,8 +125,9 @@ Respuesta: el controller devuelve JSON (o 204) con un response DTO plano (no la 
 - **Test files legacy:** varios tests de cart están comentados (se conservan como baseline; Vitest los marca como suite vacía). `vitest.config.ts` excluye `dist/**`; `tsconfig.json` excluye `src/**/*.test.ts` del build.
 - **Prisma:** cliente generado en `src/infra/generated/prisma` (ignorado). Migraciones en `src/infra/prisma/migrations`. Docker usa `forit_migrator` para `migrate deploy` y `forit_app` para el backend; `studio` usa `forit_admin` en 127.0.0.1:5555.
 - **Seed:** `src/infra/prisma/seed.ts` (idempotente) crea admin/cliente demo, categorías y productos. Requiere `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD` (emails con default `admin@forit.local` / `cliente@forit.local`); comando `pnpm --filter backend seed` o `prisma db seed`. Detalle en `docs/API.md`.
-- **Frontend (adaptado en rama `add_frontend`):** `src/api/client.js` centraliza fetch a `/api` (proxy de Vite → `http://localhost:3000`, con `credentials: "include"`), normaliza entidades (`_name`, `_price.value`, etc.) y adapta listados paginados con `getItems(data)` (`data.items` o array legacy). Las secciones sin backend (pedidos, descuentos, favoritos, variantes/stock, subida de imágenes) muestran aviso (`UnavailableNotice`); el carrito es local (localStorage). La UI legacy pide `limit=100` para conservar su paginado cliente. Ver `docs/API.md` y `docs/CURRENT_TASK.md`.
-- **Sin tests e2e ni CI de pruebas** en este repo; verificación funcional manual.
+- **Frontend nuevo (2026-12-20):** rutas en minúscula con layouts anidados (`/`, `/productos/:id`, `/login`, `/registro`, `/carrito`, `/mi-cuenta`, `/admin`, `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id/editar`, `/admin/categorias`, `/sin-permiso`, 404). `AuthProvider` hidrata una sola vez con `GET /users/me` (200 auth, 401 anónimo, 5xx/red error con reintento) y registra `setUnauthorizedHandler` en `shared/api/client.ts`: 401 limpia sesión/cache y va a `/login?from=...`; 403 muestra `/sin-permiso` sin logout; las llamadas de auth usan `skipAuthRedirect`. Sin Redux ni contextos de carrito/filtros: TanStack Query para servidor, `searchParams` para filtros/paginación. Carrito: 404 de `getByUserId` = vacío; alta on demand (`create` tolerando 409 + `addItem`); sin update/remove/clear porque el backend no los tiene. Seguridad: cookie httpOnly (token nunca en JS), sin localStorage, sin `dangerouslySetInnerHTML`/TinyMCE; `imageUrl` solo http/https o vacío con fallback. Guards solo UX; el backend sigue siendo autoridad. El legacy quedó en `legacy/frontend-legacy/` (ignorado) y `npm install` del frontend corre dentro de `apps/frontend` con lockfile propio (raíz sin `workspaces`, pnpm workspace limitado a `domain` + `apps/backend`). Ver `docs/API.md`, `docs/implementacion.md` y `docs/CURRENT_TASK.md`.
+- **Tests del frontend:** Vitest + jsdom + Testing Library con `fetch` mockeado (`vi.stubGlobal`): `routing.test.ts`, `shared/api/client.test.ts`, `app/routes.test.tsx`, `features/auth/schemas.test.ts`, `features/admin/products/schemas.test.ts`. No hay e2e ni CI.
+- No hay tests e2e ni CI de pruebas; verificación funcional manual.
 
 ## Endpoints actuales (montados en index.ts)
 
@@ -119,6 +143,8 @@ Notas de contrato: respuestas planas vía DTOs (`ProductResponseDTO`, `CategoryR
 ## Comandos y entorno
 
 - Backend dev: `pnpm --filter backend run dev` (lee `.dev.env` vía `--env-file`).
+- Frontend dev: `cd apps/frontend && npm run dev` (Vite en 5173, proxy `/api` → 3000).
+- Frontend build/lint/tests: `npm run build`, `npm run lint`, `npm run test` dentro de `apps/frontend`.
 - Seed: `pnpm --filter backend seed` (lee `.dev.env`; requiere `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD`).
 - Docker Compose lee `.env`; ver `.example.env`.
 - Orden de build Docker: instalar deps → build domain → prisma generate → build backend → imagen producción con `forit_app`.

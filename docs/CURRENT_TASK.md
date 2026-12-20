@@ -2,70 +2,55 @@
 
 ## Objetivo
 
-Fase 0 del `docs/ROADMAP.md` cerrada en lo funcional (0.1–0.6) usando **desarrollo local**, con build, tests unitarios y prueba manual de API contra PostgreSQL local. 0.7 queda parcial (falta integración automatizada con DB). Docker queda pospuesto para pruebas de producción.
+Frontend nuevo de ForIt implementado desde cero sobre los contratos de `docs/API.md` (Fase 1 del `docs/ROADMAP.md`), con el backend de Fase 0 ya cerrado en lo funcional. El legacy quedó archivado como referencia local. Falta la prueba manual en navegador contra el backend local y pushear la rama `add_frontend` (los commits locales ya están hechos).
 
-## Decisiones de entorno (2026-12-19)
+## Estado de la rama y el entorno (2026-12-20)
 
-- **Desarrollo diario local:** PostgreSQL local en `localhost:5432`, base `for_it`, usuario `sofi` (PostgreSQL 14.25), configuración en `.dev.env`.
-- Backend local: `pnpm --filter backend run dev` (o build + Node para pruebas) leyendo `.dev.env`.
-- Frontend local: `cd apps/frontend && npm run dev` (no está en Docker Compose).
-- **Docker reservado para pruebas de integración/producción:** PostgreSQL 17, base `forit_db` y roles `forit_app`/`forit_migrator`/`forit_admin` creados por `docker/postgres/init/01-create-roles.sh`. No se reconstruyen imágenes para cambios diarios.
-- La base local `for_it` y la base Docker `forit_db` son independientes. Los roles `forit_*` **no** existen en local (solo `postgres` y `sofi`); `sofi` es dueño de las tablas y tiene `CREATEDB`, pero no es superusuario.
-- El mismo código sirve para ambas porque Prisma lee `DATABASE_URL`; local usa `.dev.env` y Docker usa variables de `.env`.
-
-## Estado de datos local (for_it)
-
-- Seed ejecutado en la base local con `pnpm --filter backend seed` (dos veces para verificar idempotencia).
-- `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD` quedaron agregados a `.dev.env` (no versionado).
-- Usuarios demo: `admin@forit.local` (ADMIN) y `cliente@forit.local` (CLIENT). Los datos previos de la base se preservaron.
-- Conteos actuales: `User=6`, `Category=8`, `Product=18`, `Cart=2`, `Order=0` (los dos carritos: uno previo y uno del cliente demo creado en la prueba de API, con 2 unidades del producto seed). No quedaron productos/categorías de prueba (`0 test leftovers`).
+- Rama `add_frontend`. Frontend nuevo commiteado en `f127d6d` y documentación en el commit siguiente; la rama todavía no se pusheó (`git push -u origin add_frontend` pendiente).
+- Se quitó `workspaces` del `package.json` raíz y `pnpm-workspace.yaml` quedó con `domain` + `apps/backend` para que el npm del frontend tenga lockfile propio. El `.gitignore` raíz ignora `legacy/`.
+- Legacy movido a `legacy/frontend-legacy/` (12 MB, ignorado por git); solo referencia, no se levanta ni se pule.
+- Desarrollo local: PostgreSQL local `for_it`/`sofi` con seed ya cargado (usuarios demo `admin@forit.local` y `cliente@forit.local`, contraseñas en `.dev.env`); backend en puerto 3000; frontend Vite en 5173 con proxy `/api` → `http://localhost:3000`.
+- Dependencias del frontend instaladas con `npm install` dentro de `apps/frontend` (`package-lock.json` propio, `.npmrc` eliminado).
 
 ## Implementado
 
-### Fase 0.1–0.6
+### Backend Fase 0.1–0.6 (de tarea anterior)
 
-- **0.1 DTOs + mappers:** `ProductResponseDTO`, `CategoryResponseDTO`, `UserResponseDTO` (sin `DNI` ni `passwordHash`), `CartSummaryResponseDTO`/`CartResponseDTO`; mappers en `infra/mappers`; fix `getCartByUserId` con `Money.toNumber()`.
-- **0.2 Errores centralizados:** `presentation/controllers/middleware/error.middleware.ts` con `errorHandler` y `mapDomainError`; `ZodError` → 400 con `{ message, errors: [{ field, message }] }`; not found 404, already exists 409, `IncorrectPasswordError` 401, `PasswordReuseError` 400, `UnauthorizedError` 403, JSON inválido 400, desconocido 500; rutas inexistentes 404 JSON.
-- **0.3 Auth de presentación:** `requireRole`, `getMe`, `GET /users/me`; rutas protegidas en products/categories/users/carts; `addItemToCart` responde 204.
-- **0.4 Validación zod:** `zod@^4.6.7`; schemas en `presentation/validation/` (`common`, `product`, `category`, `user`, `cart`); controllers parsean query/params/body.
-- **0.5 Paginación:** `Repository.getAll(filters, { skip, take }) → { items, total }`; envelope `{ items, total, page, limit }`; default `page=1`, `limit=20`, máximo `100`; repos Prisma con `findMany` + `count` y orden estable; mocks actualizados; frontend legacy adaptado con `getItems(data)` y `limit=100` en listados.
-- **0.6 Seed:** `apps/backend/src/infra/prisma/seed.ts` idempotente (admin/cliente demo, 4 categorías, 8 productos); configurado en `prisma.config.ts` y script `pnpm --filter backend seed`; variables de ejemplo en `.dev-example.env`.
-- **Documentación:** `docs/API.md` con endpoints, DTOs, paginación, validaciones, errores y seed; `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/implementacion.md`, `AGENTS.md` actualizados.
-- **Bug extra corregido durante la prueba funcional:** `Money` (`domain/src/ValueObjects/Money.ts`) rechazaba valores válidos como `19.99` por precisión flotante (`19.99 * 100 = 1998.999...`). Se cambió la comprobación de 2 decimales a tolerancia `1e-8` y se agregó `domain/src/ValueObjects/Money.test.ts`.
-- **Tests nuevos/actualizados:** `getProducts.test.ts`, `getCategories.test.ts`, `getUsers.test.ts`, `getCarts.test.ts`, `delete-{product,category,user}.test.ts`, `getMe.test.ts`, `validation.test.ts`, `error.middleware.test.ts`, `Money.test.ts`. Los 8 tests legacy de carrito comentados se conservan como baseline.
+- DTOs + mappers, errores centralizados, auth (`/users/me`, `requireRole`), validación zod, paginación estándar, seed idempotente, `docs/API.md`. Fix de `Money` con test de regresión. 71 tests unitarios OK (8 suites legacy comentadas siguen como baseline). Prueba manual de API local con 44 comprobaciones OK. 0.7 parcial: falta test de integración automatizado con DB.
+
+### Frontend nuevo (Fase 1)
+
+- **Base:** `apps/frontend/` con Vite 6, React 19, TypeScript strict, alias `@/`, Tailwind 4 con tokens propios, primitivas Radix sin kit shadcn, sonner, lucide-react, TanStack Query 5, React Router 7 (data router + layouts anidados + `errorElement`), react-hook-form 7 + zod 4, Vitest 4 + jsdom + Testing Library.
+- **Auth y seguridad:** `features/auth/AuthProvider.tsx` con máquina `loading | authenticated | anonymous | error`; una sola hidratación con `GET /users/me`; handler global de 401 en `shared/api/client.ts` (`setUnauthorizedHandler`) que limpia sesión/cache y redirige a `/login?from=...`; llamadas de auth con `skipAuthRedirect`; 403 no desloguea; 5xx/red muestra error con reintento sin cerrar sesión; logout real `POST /users/logout`. Cookie httpOnly con `credentials: "include"`; sin localStorage; sin `dangerouslySetInnerHTML`/`innerHTML`/TinyMCE; `imageUrl` solo http/https o vacío con fallback.
+- **Guards y rutas:** `/`, `/productos/:id`, `/login`, `/registro`; CLIENT `/carrito`, `/mi-cuenta`; ADMIN `/admin`, `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id/editar`, `/admin/categorias`; `/sin-permiso`, `*` 404. Anónimo en ruta protegida → `/login?from=<ruta>`; autenticado en login/registro → home del rol; ADMIN va a `/admin`, sin carrito y redirigido desde `/carrito` o `/mi-cuenta`; CLIENT en `/admin/*` → `/sin-permiso`.
+- **Catálogo:** listado con búsqueda, categoría, rango de precios, paginación y filtros en URL; detalle de producto; skeletons, estados vacíos/error, fallback de imagen; admin en detalle con accesos de edición (sin compra).
+- **Carrito (CLIENT):** server-side. `GET /carts/getByUserId` 404 = carrito vacío; agregar crea carrito on demand (`POST /carts/create` tolerando 409) y luego `POST /carts/addItem`; badge en header; página `/carrito` con ítems, cantidades de solo lectura y total. Sin update/remove/clear porque el backend no los tiene; botón de checkout deshabilitado.
+- **Mi cuenta (CLIENT):** edición de nombre/email/DNI (DNI opcional) y cambio de contraseña con mapeo de errores 400/401/409.
+- **Admin (ADMIN):** dashboard con totales y accesos; productos (listado con búsqueda/categoría/paginación, crear, editar, eliminar con confirmación); categorías (listado, crear/editar en diálogo, eliminar con confirmación); errores 400/404/409 mostrados en formularios/toasts.
+- **UI:** componentes propios en `shared/ui`; layouts Public/Auth/Admin; responsive mobile-first (tablas admin pasan a tarjetas en mobile); animaciones CSS respetando `prefers-reduced-motion`.
+- **Tests (25 en 5 archivos):** `features/auth/routing.test.ts`, `shared/api/client.test.ts`, `app/routes.test.tsx`, `features/auth/schemas.test.ts`, `features/admin/products/schemas.test.ts`.
 
 ## Verificación
 
-- `pnpm --filter @forit/domain build`: OK.
-- `pnpm --filter @forit/domain test -- run`: **3 tests pasaron** (1 archivo, `Money.test.ts`).
-- `pnpm --filter backend build` (`tsc` + `tsc-alias`): OK.
-- `pnpm --filter backend exec vitest run`: **71 tests pasaron en 22 archivos**.
-  - **8 suites fallan** con `No test suite found`: son los tests legacy de carrito completamente comentados; hacen que el comando termine con exit 1. No se tocaron.
-- **Prueba manual de API local (2026-12-19):** backend compilado contra PostgreSQL local `for_it`, **44 comprobaciones pasaron**:
-  - login admin/cliente y cookie;
-  - `GET /users/me` autenticado y 401 sin cookie;
-  - `GET /products` paginado (`page/limit/total/items`) y `limit=101` → 400;
-  - validación zod: precio 0 → 400 con campo `price`, cantidad 0 en carrito → 400;
-  - `GET /users` admin paginado, `GET /categories`;
-  - alta/duplicado/borrado de categoría (201/409/204);
-  - alta/edición/listado/borrado de producto y 404 posterior; `PATCH` con `19.99` aceptado;
-  - registro con email existente → 409;
-  - cliente en `GET /users` → 403;
-  - carrito: crear, agregar ítem, `getByUserId`, precios/subtotal/total numéricos sin `NaN`; admin `GET /carts` paginado;
-  - ruta inexistente → 404 JSON.
-- Seed ejecutado dos veces: conteos estables (`User=6`, `Category=8`, `Product=18`, `Cart=2`).
-- Temperatura: 50–59 °C durante las corridas (pico 59 °C en la última suite de backend, por debajo de 60 °C); se dejó enfriar y se verificó sin procesos colgados.
-- Sin procesos de backend/Vitest/tsx al terminar; puerto 3000 libre. El servicio PostgreSQL local queda corriendo (a cargo del usuario).
+- `cd apps/frontend && npm run build`: **OK** (`tsc --noEmit` + `vite build`; 1938 módulos; warning de chunk >500 kB y avisos de comentarios en zod, sin errores).
+- `cd apps/frontend && npm run test`: **25 tests pasaron en 5 archivos** (tras corregir `canAccess` para `/mi-cuenta`).
+- `cd apps/frontend && npm run lint`: **OK** (0 errores; se corrigieron unused import y warnings propios de fast-refresh/exhaustive-deps).
+- Backend no se modificó en esta etapa; no se reejecutaron sus tests.
+- Prueba manual en navegador contra backend local: **pendiente / no ejecutada**. No se levantaron servidores ni procesos en segundo plano.
+- Temperatura: corridas con lecturas entre 49 y 56 °C y un pico de 62 °C durante el primer build fallido; se detuvieron tareas pesadas y se esperó a bajar antes de reintentar. Verificar sensores antes de cualquier build/test futuro y no dejar procesos.
 
 ## Pendiente / no verificado
 
-- **Docker/PostgreSQL 17/roles `forit_*`/imágenes:** pospuesto explícitamente hasta pruebas de producción o integración. No se levantó Docker ni se ejecutó seed en `forit_db` en esta sesión.
-- **Frontend:** no se levantó la UI legacy ni se probó manualmente en navegador; solo se adaptó al envelope paginado.
-- **0.7:** falta test de integración automatizado de controllers/repos/seed con DB (la prueba manual 44 checks no está versionada en el repo).
-- No se hizo commit; rama `add_frontend`; `apps/frontend/` sigue sin trackear.
+- **Prueba funcional manual** del frontend nuevo contra backend local + PostgreSQL local con usuarios demo (login, catálogo, detalle, carrito, cuenta, admin CRUD, redirects, logout real). No hay e2e automatizado.
+- **Push:** la rama `add_frontend` tiene commits locales; falta `git push -u origin add_frontend`.
+- **Backend Fase 2:** completar carrito (update cantidad, remove ítem, clear; `addItem` devolviendo carrito), stock y checkout/pedidos. Recién entonces habilitar esas acciones en la UI.
+- **Fase 0.7:** falta test de integración automatizado de controllers/repos/seed con DB.
+- **Docker/PostgreSQL 17/roles `forit_*`:** pospuesto para pruebas de producción/integración.
+- **Tests legacy de carrito comentados** (8 suites vacías) siguen en backend; decidir si se recuperan o eliminan con autorización.
+- Fuera de alcance: pedidos, pagos, descuentos, favoritos, uploads, gestión de usuarios.
 
 ## Próximos pasos
 
-1. Arrancar Fase 1: frontend nuevo sobre los contratos de `docs/API.md` (ver `docs/ROADMAP.md`).
-2. Cuando se acerque un despliegue o se quiera validar permisos/versión: prueba puntual con Docker (PostgreSQL 17 + roles + imágenes).
-3. Opcional: agregar test de integración automatizado con DB para cerrar 0.7.
+1. Probar manualmente el frontend nuevo: backend local (`pnpm --filter backend run dev`) + `cd apps/frontend && npm run dev`, recorriendo flujos CLIENT y ADMIN con los usuarios demo.
+2. Revisar resultado visual/responsive y corregir lo que surja; ya commiteado, pushear la rama `add_frontend` cuando se pida.
+3. Iniciar Fase 2 del roadmap (carrito completo + stock + checkout/pedidos) en backend y después frontend.

@@ -38,12 +38,19 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 - Motivo de la diferencia Docker vs local: la imagen del backend congela el código compilado y requiere rebuild; PostgreSQL escribe datos/esquema en el volumen en caliente. La imagen de PostgreSQL no se reconstruye por datos ni migraciones.
 - Docker se retoma cuando se quiera validar PostgreSQL 17, permisos por rol o el armado de imágenes antes de desplegar.
 
-### Frontend (estado: Implementado parcialmente en rama `add_frontend`)
-- `apps/frontend/` sigue sin trackear. Se adaptó a la API actual con `src/api/client.js` (fetch con `credentials: "include"` + normalizadores), proxy de Vite `/api` → 3000, auth `/users/*`, catálogo `/products` y `/categories`, y alta/edición de productos con `imageUrl` única.
-- Secciones sin backend (pedidos, descuentos, favoritos, variantes/stock, subida de imágenes, checkout) quedan visibles con aviso (`UnavailableNotice`) o toast (`FavButton`).
-- Carrito: sigue siendo local (localStorage) con aviso; no usa los endpoints `/carts` porque faltan update/remove/clear (el fix de precios ya está en Fase 0.1).
-- Pendientes de backend para completar el front: endpoints de pedidos/descuentos/favoritos/stock/imágenes y completar carrito. La serialización DTO, `/users/me` y el fix de precios del carrito ya se resolvieron en Fase 0 (ver detalle abajo). Los listados paginados se adaptan con `getItems(data)` en `src/api/client.js`.
-- Detalle vigente en `docs/CURRENT_TASK.md`.
+### Frontend nuevo (Implementado en rama `add_frontend`, 2026-12-20)
+- **Reescritura desde cero** en `apps/frontend/` (trackeado en rama `add_frontend`). El frontend legacy se movió a `legacy/frontend-legacy/` (ignorado por `.gitignore`) como referencia local; no se pule ni se commitea.
+- **Stack:** React 19 + TypeScript strict + Vite 6; React Router 7 (data router con layouts anidados y `errorElement`); TanStack Query 5; react-hook-form 7 + zod 4 + `@hookform/resolvers`; Tailwind 4 con tokens propios en `@theme`; primitivas Radix (sin kit shadcn prearmado); sonner; lucide-react; clsx + tailwind-merge + class-variance-authority. Tests: Vitest 4 + jsdom + Testing Library (se mockea `fetch` con `vi`; no se instaló MSW). Lint: ESLint 9 flat config + typescript-eslint.
+- **Dependencias/instalación:** `npm install` dentro de `apps/frontend` con `package-lock.json` propio. En la raíz se quitó `workspaces` de `package.json` y `pnpm-workspace.yaml` quedó con `domain` + `apps/backend` para que el frontend no entre al workspace pnpm.
+- **Seguridad:** cookie httpOnly `access_token` (`credentials: "include"`, proxy Vite `/api` → `http://localhost:3000`); el token nunca toca JS. Una sola hidratación con `GET /users/me`: 200 → `authenticated`, 401 → `anonymous`, 5xx/red → `error` con reintento sin cerrar sesión. `AuthProvider` registra un handler de 401 en el cliente API (`setUnauthorizedHandler`) que limpia sesión/cache y redirige a `/login?from=...`; las llamadas de auth (`login`, `register`, `me`, `logout`) usan `skipAuthRedirect`. Un 403 no desloguea: muestra `/sin-permiso`. Logout real con `POST /users/logout`, limpieza de `QueryClient` y redirección a login. No se usa localStorage para sesión ni datos sensibles. Sin TinyMCE, sin `dangerouslySetInnerHTML`/`innerHTML`; `imageUrl` acepta solo http/https o vacío y se renderiza con `<img>` + fallback.
+- **Estado:** TanStack Query para estado de servidor; sin Redux ni contextos de carrito/filtros. Claves: `me`, `products(filters)`, `product(id)`, `categories`, `cart`, `adminProducts(filters)`, `adminProduct(id)`, `adminCategories`. Filtros, búsqueda y paginación en la URL (`searchParams`). El carrito sale de `["cart"]`; 404 de `GET /carts/getByUserId` = carrito vacío; al agregar se crea on demand (`POST /carts/create`, tolerando 409) y se llama `POST /carts/addItem` (el backend incrementa cantidad).
+- **Limitaciones del carrito:** el backend no tiene endpoints para actualizar cantidad, eliminar ítem ni vaciar; la UI muestra cantidades de solo lectura y el botón de checkout deshabilitado.
+- **Rutas:** públicas `/`, `/productos/:id`, `/login`, `/registro`; CLIENT `/carrito`, `/mi-cuenta`; ADMIN `/admin`, `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id/editar`, `/admin/categorias`; sistema `/sin-permiso`, `*` 404. Guards (`RequireRole`) solo para UX: anónimo en ruta protegida → `/login?from=<ruta>`; autenticado en login/registro → home del rol; ADMIN en `/carrito` o `/mi-cuenta` → `/admin`; CLIENT en `/admin/*` → `/sin-permiso`. El backend sigue siendo la autoridad final.
+- **Alcance:** catálogo + detalle, login/registro/logout, carrito (crear/agregar/ver), mi cuenta (datos + cambio de contraseña), admin de productos y categorías. Sin pedidos, checkout, pagos, descuentos, favoritos, uploads ni gestión de usuarios.
+- **Estética:** sistema propio en `src/shared/ui` (Button, Input, Select, Field, Card, Badge, Dialog, ConfirmDialog, DropdownMenu, Avatar, Table, Pagination, Skeleton, Spinner, EmptyState, ErrorState, PageHeader, Logo). Tokens en `src/styles/globals.css`; layouts Public/Auth/Admin; mobile-first con tablas admin que pasan a tarjetas; animaciones CSS respetando `prefers-reduced-motion`.
+- **Tests agregados (25 tests en 5 archivos):** `routing.test.ts` (matriz de acceso y `from` seguro), `client.test.ts` (401/403, skipAuthRedirect, errores por campo, 204), `routes.test.tsx` (redirects por rol, login ADMIN → /admin, error 500 sin logout, 404), `schemas.test.ts` de auth y producto.
+- **Verificación (2026-12-20):** `npm run build` OK (tsc + Vite); `npm run test` → 25 tests pasaron (5 archivos); `npm run lint` OK. Prueba manual en navegador contra backend local/seed pendiente (no ejecutada por protocolo de temperatura). Detalle en `docs/CURRENT_TASK.md`.
+- Detalle operativo y estado vigente en `docs/CURRENT_TASK.md`.
 
 ### Backend detectado en la adaptación del frontend (detalle por punto)
 
@@ -76,14 +83,10 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 - Alternativas a evaluar cuando se implemente subida real (almacenamiento de objetos con free tier): Cloudflare R2 (compatible S3, sin egress), Supabase Storage, Cloudinary. Requieren agregar dependencia/endpoint de subida y consultar antes.
 - Mientras tanto no hace falta tocar el backend: el campo URL alcanza.
 
-### Detalles de frontend a revisar (estado: Pendiente)
-- `index.css` mezcla `@import "tailwindcss"` (v4) con directivas legacy `@tailwind base/components/utilities`; verificar en `npm run dev`/build si Tailwind v4 las acepta o hay que quitarlas.
-- `index.html` carga React/ReactDOM UMD y Bootstrap por CDN además del bundle; revisar si son necesarios (posible duplicación/confusión).
-- `ProductosDetail.jsx` renderiza la descripción con `dangerouslySetInnerHTML` (HTML de TinyMCE); evaluar sanitización si el contenido no es confiable.
-- `FormProducto.jsx` + `DescripcionProducto.jsx`: TinyMCE con `value` + `onEditorChange`; verificar en edición que no pise la descripción cargada al montar.
-- `Productos.jsx` busca en cada tecla (sin debounce); evaluar debounce si molesta.
-- Archivos legacy sin uso: `FormProducto/{OpcionesDisponibles,ModalVariantes,VariantesStockForm,GaleriaImagenesForm,GaleriaProducto,ImagenPrincipal,ThumbnailCarousel}.jsx`, `ProductosDisplay.jsx` (adaptado pero sin uso), `src/setupProxy.js` (CRA, no lo usa Vite). Decidir si se borran más adelante.
-- `utilities/DeleteItem.tsx` es TSX dentro de proyecto JS; Vite lo resuelve, pero revisar consistencia de extensiones.
+### Frontend legacy (Descartado tras reescritura, 2026-12-20)
+- El frontend legacy quedó archivado en `legacy/frontend-legacy/` (ignorado por git) solo como referencia; no se corrige ni se levanta.
+- Problemas que motivaron la reescritura: `index.css` mezclaba Tailwind v4 con directivas v3; `index.html` cargaba React UMD y Bootstrap por CDN; `ProductosDetail.jsx` usaba `dangerouslySetInnerHTML` con HTML de TinyMCE; formularios con TinyMCE; búsqueda sin debounce; carrito local en localStorage duplicado con contextos; guards que validaban sesión con `/carts/getByUserId` y confiaban en el rol de localStorage; rutas y dependencias sin usar.
+- Los normalizadores legacy (`src/api/client.js`, `getItems`) ya no existen en el frontend nuevo; el nuevo consume directo los DTOs y el envelope paginado de `docs/API.md`.
 
 ### Operación / documentación
 - `docs/API.md` documenta endpoints, paginación, validaciones zod, errores y seed; mantenerlo actualizado al cambiar contratos. README queda para detalle operativo (Docker, roles, entorno).

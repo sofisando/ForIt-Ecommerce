@@ -25,7 +25,9 @@ No leer documentación de forma indiscriminada.
 - Prisma generate: `pnpm --filter backend exec prisma generate --schema src/infra/prisma/schema.prisma`
 - Prisma migrate dev: `pnpm --filter backend exec prisma migrate dev --name <nombre>`
 - Docker: `docker compose up --build`; Studio: `docker compose --profile admin up studio` (http://localhost:5555)
-- Frontend (en `apps/frontend`, aparte): `npm run dev` / `npm run build`
+- Frontend (en `apps/frontend`, aparte, instalado con npm):
+  - dev: `cd apps/frontend && npm run dev`
+  - build: `npm run build` · lint: `npm run lint` · tests: `npm run test`
 
 ## Entorno de desarrollo (decisión 2026-12-19)
 - Desarrollo diario **local**: PostgreSQL local (`localhost:5432`, base `for_it`, usuario `sofi` con `.dev.env`), backend con `pnpm --filter backend run dev` y frontend en `apps/frontend` con `npm run dev`.
@@ -41,15 +43,16 @@ No leer documentación de forma indiscriminada.
 ## Verificación (no confundir)
 - **Tipos/build backend:** `pnpm --filter backend build`.
 - **Tipos dominio:** `pnpm --filter @forit/domain build`.
-- **Tests:** `pnpm --filter backend test` (hay tests reales y otros comentados/legacy; no asumir que todo está cubierto).
-- **Prueba funcional:** manual contra la API/Docker o frontend; no hay suite e2e.
+- **Tests backend:** `pnpm --filter backend test` (hay tests reales y otros comentados/legacy; no asumir que todo está cubierto).
+- **Frontend:** `cd apps/frontend && npm run build` (tipos + Vite), `npm run lint`, `npm run test` (Vitest + Testing Library con fetch mockeado).
+- **Prueba funcional:** manual contra la API/Docker o frontend en navegador; no hay suite e2e.
 - Antes de ejecutar una verificación, revisar `docs/cuidados_compu.md`.
 - Una tarea no está "verificada" solo por pasar tipos o build. Indicar siempre qué se comprobó y qué quedó pendiente.
 
 ## Protección de cambios locales
 - Antes de modificar archivos, revisar `git status`.
 - Nunca descartar, sobrescribir ni revertir cambios locales preexistentes sin autorización explícita.
-- `apps/frontend/` está sin trackear: fue adaptado al backend y probado, pero su UI se va a rehacer/refactorizar. No pulir el frontend legacy ni commitearlo salvo pedido explícito.
+- `apps/frontend/` es el frontend nuevo (React 19 + TS + Vite, trackeado en la rama `add_frontend` desde `f127d6d`): no commitear cambios nuevos ni volver a estilos legacy sin pedido explícito. El legacy está archivado en `legacy/frontend-legacy/` (ignorado por git) solo como referencia local; no pulirlo ni levantarlo.
 - `Z-CLEAN-ARQUITECTURA` y `zz- preguntas.txt` son notas locales (ignoradas por git): no borrarlas ni reescribirlas sin pedido.
 - Preservar modificaciones no relacionadas con la tarea actual.
 
@@ -57,6 +60,7 @@ No leer documentación de forma indiscriminada.
 - Antes de iniciar una feature, ubicarla en `docs/ROADMAP.md` y respetar la fase/criterio de salida.
 - Investigar antes de modificar. No reescribir sistemas que funcionan ni introducir abstracciones innecesarias.
 - **No agregar dependencias sin consultar antes con el usuario.**
+- Frontend: el backend es la autoridad de permisos; guards solo UX. Sin `dangerouslySetInnerHTML`/`innerHTML`/TinyMCE, sin guardar sesión/DNI/tokens en localStorage. Estado de servidor con TanStack Query; filtros/paginación en URL. `npm install` del frontend va dentro de `apps/frontend` (lockfile propio; raíz sin `workspaces` npm y pnpm limitado a `domain` + `apps/backend`).
 - Respetar las capas: `domain` no depende de Express/Prisma; `application` (casos de uso) depende de interfaces del dominio; `infra` implementa repos/servicios/mappers; `presentation` maneja HTTP.
 - Los casos de uso activos viven en `apps/backend/src/application/use-cases/`; `domain/src/use-cases/` está comentado/legacy, no revivir sin consultar.
 - El backend importa `@forit/domain` desde `domain/dist`: si se cambia el dominio, hay que rebuildearlo para que el backend lo vea.
