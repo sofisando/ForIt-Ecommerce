@@ -2,18 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "@infra/prisma/prisma.js";
 
 import { CategoryRepositoryPrisma } from "@infra/repos/index.js";
-import {
-  CreateCategoryDTO,
-  DeleteCategoryDTO,
-  GetCategoryByIdDTO,
-  GetCategoryDTO,
-  UpdateCategoryDTO,
-} from "@app/DTOs/index.js";
-import {
-  CategoryAlreadyExistsError,
-  CategoryNotFoundError,
-  UnauthorizedError,
-} from "@forit/domain";
+import { CategoryMapper } from "@infra/mappers/category.mapper.js";
 import {
   createCategory,
   deleteCategory,
@@ -21,58 +10,40 @@ import {
   getCategoryById,
   updateCategory,
 } from "@app/use-cases/index.js";
+import {
+  categoryIdParamSchema,
+  createCategorySchema,
+  getCategoriesQuerySchema,
+  updateCategorySchema,
+} from "@presentation/validation/index.js";
 
 const db = prisma;
 const categoryRepository = new CategoryRepositoryPrisma(db);
 
 export const getCategoryController = async (req: Request, res: Response) => {
-  const dto: GetCategoryDTO = {};
+  const dto = getCategoriesQuerySchema.parse(req.query);
 
-  if (typeof req.query.search === "string") {
-    dto.search = req.query.search;
-  }
+  const result = await getCategories(
+    {
+      categoryRepository,
+    },
+    dto,
+  );
 
-  try {
-    const categories = await getCategories(
-      {
-        categoryRepository,
-      },
-      dto,
-    );
-
-    res.status(200).json(categories);
-  } catch (error: unknown) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Error fetching categories",
-    });
-  }
+  res.status(200).json({
+    ...result,
+    items: result.items.map(CategoryMapper.toResponseDTO),
+  });
 };
 
 export const getCategoryByIdController = async (
   req: Request,
   res: Response,
 ) => {
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
-  const dto: GetCategoryByIdDTO = {
-    id: String(req.params.id),
-  };
+  const { id } = categoryIdParamSchema.parse(req.params);
 
-  try {
-    const category = await getCategoryById({ categoryRepository }, dto);
-    res.status(200).json(category);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof CategoryNotFoundError) {
-      return res.status(404).json({ message: "Category not found" });
-    }
-    res.status(500).json({
-      message: "Error fetching category",
-    });
-  }
+  const category = await getCategoryById({ categoryRepository }, { id });
+  res.status(200).json(CategoryMapper.toResponseDTO(category));
 };
 
 //------------------------- # protected endpoints # ------------------------
@@ -85,31 +56,17 @@ export const createCategoryController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  const dto: CreateCategoryDTO = req.body;
 
-  try {
-    const category = await createCategory(
-      {
-        categoryRepository,
-      },
-      { actor, dto },
-    );
+  const dto = createCategorySchema.parse(req.body);
 
-    res.status(201).json(category);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof UnauthorizedError) {
-      return res.status(403).json({ message: "Unauthorized" });
-    }
-    if (error instanceof CategoryAlreadyExistsError) {
-      return res.status(409).json({ message: "Category already exists" });
-    }
+  const category = await createCategory(
+    {
+      categoryRepository,
+    },
+    { actor, dto },
+  );
 
-    // 🔥 después podés mejorar esto con error handling centralizado
-    res.status(500).json({
-      message: "Error creating category",
-    });
-  }
+  res.status(201).json(CategoryMapper.toResponseDTO(category));
 };
 
 //borra si no el id de la categoria no esta siendo usada en algun producto
@@ -121,28 +78,11 @@ export const deleteCategoryController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
-  const dto: DeleteCategoryDTO = {
-    id: String(req.params.id),
-  };
 
-  try {
-    await deleteCategory({ categoryRepository }, { actor, dto });
-    res.status(204).send();
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof UnauthorizedError) {
-      return res.status(403).json({ message: "Unauthorized" });
-    }
-    if (error instanceof CategoryNotFoundError) {
-      return res.status(404).json({ message: "Category not found" });
-    }
-    res.status(500).json({
-      message: "Error deleting category",
-    });
-  }
+  const { id } = categoryIdParamSchema.parse(req.params);
+
+  await deleteCategory({ categoryRepository }, { actor, dto: { id } });
+  res.status(204).send();
 };
 
 export const updateCategoryController = async (req: Request, res: Response) => {
@@ -153,29 +93,13 @@ export const updateCategoryController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
 
-  const id = String(req.params.id);
-  const dto: UpdateCategoryDTO = req.body;
+  const { id } = categoryIdParamSchema.parse(req.params);
+  const dto = updateCategorySchema.parse(req.body);
 
-  try {
-    const updatedCategory = await updateCategory(
-      { categoryRepository },
-      { actor, id, dto },
-    );
-    res.status(200).json(updatedCategory);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof UnauthorizedError) {
-      return res.status(403).json({ message: "Unauthorized" });
-    }
-    if (error instanceof CategoryNotFoundError) {
-      return res.status(404).json({ message: "Category not found" });
-    }
-    res.status(500).json({
-      message: "Error updating category",
-    });
-  }
+  const updatedCategory = await updateCategory(
+    { categoryRepository },
+    { actor, id, dto },
+  );
+  res.status(200).json(CategoryMapper.toResponseDTO(updatedCategory));
 };

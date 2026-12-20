@@ -1,13 +1,4 @@
 import { Request, Response } from "express";
-import { prisma } from "@infra/prisma/prisma.js";
-import { ProductNotFoundError, UnauthorizedError } from "@forit/domain";
-import {
-  CreateProductDTO,
-  DeleteProductDTO,
-  GetProductByIdDTO,
-  GetProductsDTO,
-  UpdateProductDTO,
-} from "@app/DTOs/index.js";
 import {
   createProduct,
   deleteProduct,
@@ -16,74 +7,36 @@ import {
   updateProduct,
 } from "@app/use-cases/index.js";
 import { productRepository } from "@infra/container/repositories.js";
-
-const db = prisma;
+import { ProductMapper } from "@infra/mappers/product.mapper.js";
+import {
+  createProductSchema,
+  deleteProductParamSchema,
+  getProductByIdParamSchema,
+  getProductsQuerySchema,
+  updateProductSchema,
+} from "@presentation/validation/index.js";
 
 export const getProductsController = async (req: Request, res: Response) => {
-  const dto: GetProductsDTO = {};
+  const dto = getProductsQuerySchema.parse(req.query);
 
-  if (typeof req.query.search === "string") {
-    dto.search = req.query.search;
-  }
+  const result = await getProducts(
+    {
+      productRepository,
+    },
+    dto,
+  );
 
-  if (typeof req.query.categoryId === "string") {
-    dto.categoryId = req.query.categoryId;
-  }
-
-  if (typeof req.query.minPrice === "string") {
-    const minPrice = Number(req.query.minPrice);
-
-    if (!Number.isNaN(minPrice)) {
-      dto.minPrice = minPrice;
-    }
-  }
-
-  if (typeof req.query.maxPrice === "string") {
-    const maxPrice = Number(req.query.maxPrice);
-
-    if (!Number.isNaN(maxPrice)) {
-      dto.maxPrice = maxPrice;
-    }
-  }
-
-  try {
-    const products = await getProducts(
-      {
-        productRepository,
-      },
-      dto,
-    );
-
-    res.status(200).json(products);
-  } catch (error: unknown) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Error fetching products",
-    });
-  }
+  res.status(200).json({
+    ...result,
+    items: result.items.map(ProductMapper.toResponseDTO),
+  });
 };
 
 export const getProductByIdController = async (req: Request, res: Response) => {
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
-  const dto: GetProductByIdDTO = {
-    id: String(req.params.id),
-  };
+  const { id } = getProductByIdParamSchema.parse(req.params);
 
-  try {
-    const product = await getProductById({ productRepository }, dto);
-    res.status(200).json(product);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof ProductNotFoundError) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-    res.status(500).json({
-      message: "Error fetching product",
-    });
-  }
+  const product = await getProductById({ productRepository }, { id });
+  res.status(200).json(ProductMapper.toResponseDTO(product));
 };
 
 // --------------------------- # protected endpoints # ------------------------------
@@ -96,28 +49,17 @@ export const createProductController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  const dto: CreateProductDTO = req.body;
 
-  try {
-    const product = await createProduct(
-      {
-        productRepository,
-      },
-      { actor, dto },
-    );
+  const dto = createProductSchema.parse(req.body);
 
-    res.status(201).json(product);
-  } catch (error: any) {
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-    console.error(error);
+  const product = await createProduct(
+    {
+      productRepository,
+    },
+    { actor, dto },
+  );
 
-    // 🔥 después podés mejorar esto con error handling centralizado
-    res.status(500).json({
-      message: "Error creating product",
-    });
-  }
+  res.status(201).json(ProductMapper.toResponseDTO(product));
 };
 
 export const deleteProductController = async (req: Request, res: Response) => {
@@ -128,28 +70,11 @@ export const deleteProductController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
-  const dto: DeleteProductDTO = {
-    id: String(req.params.id),
-  };
 
-  try {
-    await deleteProduct({ productRepository }, { actor, dto });
-    res.status(204).send();
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-    if (error instanceof ProductNotFoundError) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-    res.status(500).json({
-      message: "Error deleting product",
-    });
-  }
+  const { id } = deleteProductParamSchema.parse(req.params);
+
+  await deleteProduct({ productRepository }, { actor, dto: { id } });
+  res.status(204).send();
 };
 
 export const updateProductController = async (req: Request, res: Response) => {
@@ -160,29 +85,13 @@ export const updateProductController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  if (!req.params.id) {
-    return res.status(400).json({ message: "Id is required" });
-  }
 
-  const id = String(req.params.id);
-  const dto: UpdateProductDTO = req.body;
+  const { id } = getProductByIdParamSchema.parse(req.params);
+  const dto = updateProductSchema.parse(req.body);
 
-  try {
-    const updatedProduct = await updateProduct(
-      { productRepository },
-      { actor, id, dto },
-    );
-    res.status(200).json(updatedProduct);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-    if (error instanceof ProductNotFoundError) {
-      return res.status(404).json({ message: "Product not found" });
-    }
-    res.status(500).json({
-      message: "Error updating product",
-    });
-  }
+  const updatedProduct = await updateProduct(
+    { productRepository },
+    { actor, id, dto },
+  );
+  res.status(200).json(ProductMapper.toResponseDTO(updatedProduct));
 };

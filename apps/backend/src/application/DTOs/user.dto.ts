@@ -1,4 +1,5 @@
 import { UserRole } from "@forit/domain";
+import type { PaginationQueryDTO } from "./pagination.dto.js";
 
 export interface CreateUserDTO {
   name: string;
@@ -7,8 +8,15 @@ export interface CreateUserDTO {
   password: string;
 }
 
-export interface GetUserDTO {
-  search?: string;
+export interface UserResponseDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface GetUserDTO extends PaginationQueryDTO {
+  search?: string | undefined;
 }
 
 export interface GetUserByIdDTO {
@@ -24,9 +32,9 @@ export interface DeleteUserDTO {
 }
 
 export interface UpdateUserDTO {
-  name?: string;
-  DNI?: string;
-  email?: string;
+  name?: string | undefined;
+  DNI?: string | undefined;
+  email?: string | undefined;
   //sin password, el cambio de password se hace con otras restricciones
   //no lo voy a poner el role, para que no se lo pueda cambiar el propio usuario, si quisiera cambiar el rol tendría que hacerlo un admin en un use case aparte
 }

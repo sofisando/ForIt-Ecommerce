@@ -1,0 +1,96 @@
+import { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
+import {
+  CartAlreadyExistsError,
+  CartNotFoundError,
+  CategoryAlreadyExistsError,
+  CategoryNotFoundError,
+  IncorrectPasswordError,
+  PasswordReuseError,
+  ProductNotFoundError,
+  UnauthorizedError,
+  UserAlreadyExistsError,
+  UserNotFoundError,
+} from "@forit/domain";
+
+export interface MappedError {
+  status: number;
+  message: string;
+}
+
+export function mapDomainError(error: unknown): MappedError | null {
+  if (error instanceof UserNotFoundError) {
+    return { status: 404, message: "User not found" };
+  }
+  if (error instanceof ProductNotFoundError) {
+    return { status: 404, message: "Product not found" };
+  }
+  if (error instanceof CategoryNotFoundError) {
+    return { status: 404, message: "Category not found" };
+  }
+  if (error instanceof CartNotFoundError) {
+    return { status: 404, message: "Cart not found" };
+  }
+
+  if (error instanceof UserAlreadyExistsError) {
+    return { status: 409, message: "User already exists" };
+  }
+  if (error instanceof CategoryAlreadyExistsError) {
+    return { status: 409, message: "Category already exists" };
+  }
+  if (error instanceof CartAlreadyExistsError) {
+    return { status: 409, message: "Cart already exists" };
+  }
+
+  if (error instanceof IncorrectPasswordError) {
+    return { status: 401, message: "Incorrect password" };
+  }
+  if (error instanceof PasswordReuseError) {
+    return { status: 400, message: "New password must be different from current password" };
+  }
+
+  // Los casos de uso usan UnauthorizedError para permisos por rol.
+  if (error instanceof UnauthorizedError) {
+    return { status: 403, message: "Forbidden" };
+  }
+
+  return null;
+}
+
+export const errorHandler = (
+  error: unknown,
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  if (error instanceof ZodError) {
+    res.status(400).json({
+      message: "Validation error",
+      errors: error.issues.map((issue) => ({
+        field: issue.path.map(String).join(".") || "body",
+        message: issue.message,
+      })),
+    });
+    return;
+  }
+
+  if (error instanceof SyntaxError && "body" in error) {
+    res.status(400).json({ message: "Invalid JSON body" });
+    return;
+  }
+
+  const mapped = mapDomainError(error);
+
+  if (mapped) {
+    res.status(mapped.status).json({ message: mapped.message });
+    return;
+  }
+
+  console.error(error);
+  res.status(500).json({ message: "Internal server error" });
+};

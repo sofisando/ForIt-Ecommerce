@@ -1,0 +1,186 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import bcrypt from "bcryptjs";
+import { PrismaClient, UserRole } from "../generated/prisma/client.js";
+
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  throw new Error("DATABASE_URL is required to run the seed");
+}
+
+const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@forit.local";
+const clientEmail = process.env.SEED_CLIENT_EMAIL ?? "cliente@forit.local";
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+const clientPassword = process.env.SEED_CLIENT_PASSWORD;
+
+if (!adminPassword || !clientPassword) {
+  throw new Error(
+    "SEED_ADMIN_PASSWORD and SEED_CLIENT_PASSWORD are required to run the seed",
+  );
+}
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+});
+
+const categoryNames = ["Notebooks", "Celulares", "Audio", "Accesorios"];
+
+const products = [
+  {
+    id: "10000000-0000-4000-8000-000000000001",
+    name: "Notebook ForIt Air 14",
+    description: "Notebook liviana con 16 GB de RAM y SSD de 512 GB.",
+    imageUrl: "https://placehold.co/600x600?text=Notebook+Air+14",
+    price: "1299.99",
+    category: "Notebooks",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000002",
+    name: "Notebook ForIt Pro 16",
+    description: "Pantalla 16 pulgadas, 32 GB de RAM y SSD de 1 TB.",
+    imageUrl: "https://placehold.co/600x600?text=Notebook+Pro+16",
+    price: "1899.99",
+    category: "Notebooks",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000003",
+    name: "Celular ForIt One",
+    description: "Smartphone 5G con 128 GB de almacenamiento y cámara triple.",
+    imageUrl: "https://placehold.co/600x600?text=Celular+One",
+    price: "699.99",
+    category: "Celulares",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000004",
+    name: "Celular ForIt Mini",
+    description: "Smartphone compacto con 128 GB y batería de larga duración.",
+    imageUrl: "https://placehold.co/600x600?text=Celular+Mini",
+    price: "499.99",
+    category: "Celulares",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000005",
+    name: "Auriculares ForIt Studio",
+    description: "Auriculares over-ear con cancelación de ruido activa.",
+    imageUrl: "https://placehold.co/600x600?text=Auriculares+Studio",
+    price: "199.99",
+    category: "Audio",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000006",
+    name: "Parlante Bluetooth ForIt Go",
+    description: "Parlante portátil resistente al agua con 12 horas de batería.",
+    imageUrl: "https://placehold.co/600x600?text=Parlante+Go",
+    price: "89.99",
+    category: "Audio",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000007",
+    name: "Teclado mecánico ForIt Key 75",
+    description: "Teclado mecánico compacto con switches táctiles.",
+    imageUrl: "https://placehold.co/600x600?text=Teclado+Key+75",
+    price: "119.99",
+    category: "Accesorios",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000008",
+    name: "Mouse inalámbrico ForIt Glide",
+    description: "Mouse ergonómico inalámbrico con sensor de 4000 DPI.",
+    imageUrl: "https://placehold.co/600x600?text=Mouse+Glide",
+    price: "49.99",
+    category: "Accesorios",
+  },
+];
+
+async function seed() {
+  const passwordRounds = 10;
+
+  const [adminPasswordHash, clientPasswordHash] = await Promise.all([
+    bcrypt.hash(adminPassword!, passwordRounds),
+    bcrypt.hash(clientPassword!, passwordRounds),
+  ]);
+
+  await db.user.upsert({
+    where: { email: adminEmail },
+    update: {
+      name: "Admin ForIt",
+      DNI: "12345678",
+      passwordHash: adminPasswordHash,
+      role: UserRole.ADMIN,
+    },
+    create: {
+      name: "Admin ForIt",
+      DNI: "12345678",
+      email: adminEmail,
+      passwordHash: adminPasswordHash,
+      role: UserRole.ADMIN,
+    },
+  });
+
+  await db.user.upsert({
+    where: { email: clientEmail },
+    update: {
+      name: "Cliente Demo",
+      DNI: "23456789",
+      passwordHash: clientPasswordHash,
+      role: UserRole.CLIENT,
+    },
+    create: {
+      name: "Cliente Demo",
+      DNI: "23456789",
+      email: clientEmail,
+      passwordHash: clientPasswordHash,
+      role: UserRole.CLIENT,
+    },
+  });
+
+  const categoriesByName = new Map<string, string>();
+
+  for (const name of categoryNames) {
+    const category = await db.category.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
+
+    categoriesByName.set(name, category.id);
+  }
+
+  for (const product of products) {
+    const categoryId = categoriesByName.get(product.category);
+
+    if (!categoryId) {
+      throw new Error(`Category not found for seed product: ${product.category}`);
+    }
+
+    const data = {
+      name: product.name,
+      description: product.description,
+      imageUrl: product.imageUrl,
+      price: product.price,
+      categoryId,
+    };
+
+    await db.product.upsert({
+      where: { id: product.id },
+      update: data,
+      create: {
+        id: product.id,
+        ...data,
+      },
+    });
+  }
+
+  console.log(
+    `Seed completed: admin=${adminEmail}, client=${clientEmail}, categories=${categoryNames.length}, products=${products.length}`,
+  );
+}
+
+seed()
+  .catch((error) => {
+    console.error("Seed failed:", error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await db.$disconnect();
+  });

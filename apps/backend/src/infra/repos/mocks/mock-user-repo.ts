@@ -1,4 +1,4 @@
-import { User, UserRepository } from "@forit/domain";
+import { User, UserRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 
 export class MockedUserRepository implements UserRepository {
   users: User[] = [];
@@ -10,8 +10,14 @@ export class MockedUserRepository implements UserRepository {
   getById = async (id: string): Promise<User | null> => {
     return this.users.find((user) => user.id == id) ?? null;
   };
-  getAll = async (): Promise<User[]> => {
-    return this.users;
+  getAll = async (
+    _filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<User>> => {
+    return {
+      items: this.users.slice(skip, skip + take),
+      total: this.users.length,
+    };
   };
   async save(user: User): Promise<void> {
     const index = this.users.findIndex((u) => u.id === user.id);

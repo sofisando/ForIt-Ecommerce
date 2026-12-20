@@ -13,5 +13,6 @@
       "@presentation/*": ["src/presentation/*"]
     }
   },
-  "include": ["src"] //incluye la carpeta src en la compilacion y lo mete en la carpeta dist
+  "include": ["src"], //incluye la carpeta src en la compilacion y lo mete en la carpeta dist
+  "exclude": ["src/**/*.test.ts"] //los tests se ejecutan con Vitest, no se compilan al build
 }

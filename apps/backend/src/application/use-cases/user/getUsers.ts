@@ -1,5 +1,5 @@
 import { Prisma } from "@infra/generated/prisma/client.js";
-import { GetUserDTO } from "@app/DTOs/index.js";
+import { GetUserDTO, PaginatedResponseDTO } from "@app/DTOs/index.js";
 import { UnauthorizedError, UserRole, type AuthenticatedUser, type User, type UserRepository } from "@forit/domain";
 
 interface GetUsersDeps {
@@ -14,7 +14,7 @@ interface GetUserPayload {
 export async function getUsers(
   { userRepository }: GetUsersDeps,
   { actor, dto }: GetUserPayload,
-): Promise<User[]> {
+): Promise<PaginatedResponseDTO<User>> {
   if (actor.role !== UserRole.ADMIN) {
     throw new UnauthorizedError();
   }
@@ -38,7 +38,15 @@ export async function getUsers(
     ];
   }
 
-  const users = await userRepository.getAll(filters);
+  const { items, total } = await userRepository.getAll(filters, {
+    skip: (dto.page - 1) * dto.limit,
+    take: dto.limit,
+  });
 
-  return users;
+  return {
+    items,
+    total,
+    page: dto.page,
+    limit: dto.limit,
+  };
 }

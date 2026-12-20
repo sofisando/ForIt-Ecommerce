@@ -1,5 +1,5 @@
 import { PrismaClient } from "@infra/generated/prisma/client.js"
-import { Category, CategoryRepository } from "@forit/domain";
+import { Category, CategoryRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 import { CategoryMapper } from '@infra/mappers/index.js';
 
 export class CategoryRepositoryPrisma implements CategoryRepository {
@@ -19,12 +19,24 @@ export class CategoryRepositoryPrisma implements CategoryRepository {
     return CategoryMapper.toDomain(result);
   }
 
-  async getAll(filters: any): Promise<Category[]> {
-    const results = await this.db.category.findMany({
-      where: filters,
-    });
+  async getAll(
+    filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Category>> {
+    const [results, total] = await Promise.all([
+      this.db.category.findMany({
+        where: filters,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip,
+        take,
+      }),
+      this.db.category.count({ where: filters }),
+    ]);
 
-    return results.map(CategoryMapper.toDomain);
+    return {
+      items: results.map(CategoryMapper.toDomain),
+      total,
+    };
   }
 
   async save(category: Category): Promise<void> {

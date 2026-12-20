@@ -17,7 +17,7 @@ describe("deleteUser", async () => {
     );
     expect(result).toBeUndefined();
 
-    const users = await userRepository.getAll();
+    const { items: users } = await userRepository.getAll({}, { skip: 0, take: 20 });
     expect(users).toHaveLength(0);
   });
   test("Should throw if user is not ADMIN", async () => {

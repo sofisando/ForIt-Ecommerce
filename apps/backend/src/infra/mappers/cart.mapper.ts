@@ -1,4 +1,5 @@
 import { Cart } from "@forit/domain";
+import { CartSummaryResponseDTO } from "@app/DTOs/index.js";
 import { CartItemMapper } from "./cartItem.mapper.js";
 import { Prisma } from "@infra/generated/prisma/client.js";
 
@@ -23,6 +24,16 @@ export class CartMapper {
     return {
       id: cart.id,
       userId: cart.userId,
+      createdAt: cart.createdAt,
+      updatedAt: cart.updatedAt,
+    };
+  }
+
+  static toSummaryDTO(cart: Cart): CartSummaryResponseDTO {
+    return {
+      id: cart.id,
+      userId: cart.userId,
+      totalItems: cart.totalItems,
       createdAt: cart.createdAt,
       updatedAt: cart.updatedAt,
     };

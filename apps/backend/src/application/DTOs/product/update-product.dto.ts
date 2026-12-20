@@ -1,7 +1,7 @@
 export interface UpdateProductDTO {
-  name?: string;
-  description?: string;
-  imageUrl?: string;
-  price?: number;
-  categoryId?: string;
+  name?: string | undefined;
+  description?: string | undefined;
+  imageUrl?: string | undefined;
+  price?: number | undefined;
+  categoryId?: string | undefined;
 }

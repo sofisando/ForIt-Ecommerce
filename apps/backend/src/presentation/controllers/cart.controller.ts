@@ -1,18 +1,14 @@
 import { Request, Response } from "express";
-import { prisma } from "@infra/prisma/prisma.js";
-import {
-  CartAlreadyExistsError,
-  CartNotFoundError,
-  UnauthorizedError,
-} from "@forit/domain";
 import {
   cartRepository,
   productRepository,
 } from "@infra/container/repositories.js";
+import { CartMapper } from "@infra/mappers/cart.mapper.js";
 import { addItemToCart, createCart, getCartByUserId, getCarts } from "@app/use-cases/index.js";
-import { AddItemToCartDTO } from "@app/DTOs/cart.dto.js";
-
-const db = prisma;
+import {
+  addItemToCartSchema,
+  getCartsQuerySchema,
+} from "@presentation/validation/index.js";
 
 // --------------------------- # protected endpoints # ------------------------------
 
@@ -24,25 +20,20 @@ export const getCartsController = async (req: Request, res: Response) => {
       message: "Unauthorized - token not found",
     });
   }
-  try {
-    const carts = await getCarts(
-      {
-        cartRepository,
-      },
-      { actor },
-    );
 
-    res.status(200).json(carts);
-  } catch (error: any) {
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-    console.error(error);
+  const dto = getCartsQuerySchema.parse(req.query);
 
-    res.status(500).json({
-      message: "Error fetching carts",
-    });
-  }
+  const result = await getCarts(
+    {
+      cartRepository,
+    },
+    { actor, dto },
+  );
+
+  res.status(200).json({
+    ...result,
+    items: result.items.map(CartMapper.toSummaryDTO),
+  });
 };
 
 export const getCartByUserIdController = async (req: Request, res: Response) => {
@@ -54,18 +45,8 @@ export const getCartByUserIdController = async (req: Request, res: Response) => 
     });
   }
 
-  try {
-    const cart = await getCartByUserId({ cartRepository, productRepository }, { actor });
-    res.status(200).json(cart);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof CartNotFoundError) {
-      return res.status(404).json({ message: "Cart not found" });
-    }
-    res.status(500).json({
-      message: "Error fetching cart",
-    });
-  }
+  const cart = await getCartByUserId({ cartRepository, productRepository }, { actor });
+  res.status(200).json(cart);
 };
 
 export const createCartController = async (req: Request, res: Response) => {
@@ -77,29 +58,14 @@ export const createCartController = async (req: Request, res: Response) => {
     });
   }
 
-  try {
-    const cart = await createCart(
-      {
-        cartRepository,
-      },
-      { actor },
-    );
+  const cart = await createCart(
+    {
+      cartRepository,
+    },
+    { actor },
+  );
 
-    res.status(201).json(cart);
-  } catch (error: any) {
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-    if (error instanceof CartAlreadyExistsError) {
-      return res.status(409).json({ message: "Cart already exist" });
-    }
-    console.error(error);
-
-    // 🔥 después podés mejorar esto con error handling centralizado
-    res.status(500).json({
-      message: "Error creating cart",
-    });
-  }
+  res.status(201).json(CartMapper.toSummaryDTO(cart));
 };
 
 // export const deleteProductController = async (req: Request, res: Response) => {
@@ -143,21 +109,11 @@ export const addItemToCartController = async (req: Request, res: Response) => {
     });
   }
 
-  const dto: AddItemToCartDTO = req.body;
+  const dto = addItemToCartSchema.parse(req.body);
 
-  try {
-    const updatedCart = await addItemToCart(
-      { cartRepository },
-      { actor, dto },
-    );
-    res.status(200).json(updatedCart);
-  } catch (error: any) {
-    console.error(error);
-    if (error instanceof CartNotFoundError) {
-      return res.status(404).json({ message: "Cart not found" });
-    }
-    res.status(500).json({
-      message: "Error updating cart",
-    });
-  }
+  await addItemToCart(
+    { cartRepository },
+    { actor, dto },
+  );
+  res.status(204).send();
 };

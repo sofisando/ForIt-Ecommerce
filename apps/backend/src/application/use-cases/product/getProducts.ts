@@ -1,8 +1,11 @@
 //import { DiscountService, ProductService } from "../../services";
 //import { applyDiscountsToProducts } from "../../utils/functions/applyDiscountsToProducts";
 import { Prisma } from "@infra/generated/prisma/client.js";
-import { GetProductsDTO } from "@app/DTOs/index.js";
-import type { ProductRepository } from "@forit/domain";
+import {
+  GetProductsDTO,
+  PaginatedResponseDTO,
+} from "@app/DTOs/index.js";
+import type { Product, ProductRepository } from "@forit/domain";
 
 interface GetProductsDeps {
   productRepository: ProductRepository;
@@ -15,7 +18,7 @@ export async function getProducts(
     //   discountService,
   }: GetProductsDeps,
   dto: GetProductsDTO,
-) {
+): Promise<PaginatedResponseDTO<Product>> {
   const filters: Prisma.ProductWhereInput = {};
 
   if (dto.search) {
@@ -51,7 +54,10 @@ export async function getProducts(
     }
   }
 
-  const products = await productRepository.getAll(filters);
+  const { items, total } = await productRepository.getAll(filters, {
+    skip: (dto.page - 1) * dto.limit,
+    take: dto.limit,
+  });
 
   //no poner errores cuando no existe la categoria, que devuelva []
 
@@ -59,5 +65,10 @@ export async function getProducts(
   //     { discountService },
   //     products
   //   );
-  return products;
+  return {
+    items,
+    total,
+    page: dto.page,
+    limit: dto.limit,
+  };
 }

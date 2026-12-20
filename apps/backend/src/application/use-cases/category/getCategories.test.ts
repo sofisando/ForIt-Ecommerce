@@ -4,23 +4,27 @@ import { describe, test, expect} from "vitest";
 import { getCategories } from "./getCategories.js";
 
 describe("getCategories", async() => {
-    test("Should return a array of categories", async () => {
+    test("Should return a paginated list of categories", async () => {
         const categoryRepository = new MockedCategoryRepository([
             categoryMock(),
             categoryMock()
         ])
         const result = await getCategories(
-            { categoryRepository }, {}
+            { categoryRepository }, { page: 1, limit: 20 }
         );
-        expect(result).toHaveLength(2);
-        expect(result).toStrictEqual(categoryRepository.categories);
+        expect(result.items).toHaveLength(2);
+        expect(result.items).toStrictEqual(categoryRepository.categories);
+        expect(result.total).toBe(2);
+        expect(result.page).toBe(1);
+        expect(result.limit).toBe(20);
     });
-    test("if there are no categories you should return an empty list", async () => {;
+    test("if there are no categories you should return an empty list", async () => {
         const categoryRepository = new MockedCategoryRepository([])
         const result = await getCategories(
-            { categoryRepository }, {}
+            { categoryRepository }, { page: 1, limit: 20 }
         );
-        expect(result).toHaveLength(0);
-        expect(result).toStrictEqual([]);
+        expect(result.items).toHaveLength(0);
+        expect(result.items).toStrictEqual([]);
+        expect(result.total).toBe(0);
     });
 });

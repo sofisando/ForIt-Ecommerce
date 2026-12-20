@@ -1,4 +1,4 @@
-import { User, UserRepository } from "@forit/domain";
+import { User, UserRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 import { PrismaClient } from "@infra/generated/prisma/client.js";
 import { UserMapper } from '@infra/mappers/index.js';
 
@@ -19,12 +19,24 @@ export class UserRepositoryPrisma implements UserRepository {
     return UserMapper.toDomain(result);
   }
 
-  async getAll(filters: any): Promise<User[]> {
-    const results = await this.db.user.findMany({
-      where: filters,
-    });
+  async getAll(
+    filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<User>> {
+    const [results, total] = await Promise.all([
+      this.db.user.findMany({
+        where: filters,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip,
+        take,
+      }),
+      this.db.user.count({ where: filters }),
+    ]);
 
-    return results.map(UserMapper.toDomain);
+    return {
+      items: results.map(UserMapper.toDomain),
+      total,
+    };
   }
 
   async save(user: User): Promise<void> {

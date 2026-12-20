@@ -43,9 +43,9 @@ export async function getCartByUserId(
       productId: item.productId,
       quantity: item.quantity,
       name: product.name,
-      price: Number(product.price),
+      price: product.price.toNumber(),
       imageUrl: product.imageUrl,
-      subtotal: Number(product.price) * item.quantity,
+      subtotal: product.price.toNumber() * item.quantity,
     };
   });
 

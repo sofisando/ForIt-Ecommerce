@@ -6,3 +6,4 @@ export * from './getByEmailUser.js'
 export * from './deleteUser.js';
 export * from './updateUser.js'
 export * from './changePassword.js';
+export * from './getMe.js';

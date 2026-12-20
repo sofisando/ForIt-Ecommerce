@@ -1,4 +1,4 @@
-import { Category, CategoryRepository } from "@forit/domain";
+import { Category, CategoryRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 
 export class MockedCategoryRepository implements CategoryRepository {
   categories: Category[] = [];
@@ -10,8 +10,14 @@ export class MockedCategoryRepository implements CategoryRepository {
   getById = async (id: string): Promise<Category | null> => {
     return this.categories.find((category) => category.id == id) ?? null;
   };
-  getAll = async (): Promise<Category[]> => {
-    return this.categories;
+  getAll = async (
+    _filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Category>> => {
+    return {
+      items: this.categories.slice(skip, skip + take),
+      total: this.categories.length,
+    };
   };
 
   async save(category: Category): Promise<void> {

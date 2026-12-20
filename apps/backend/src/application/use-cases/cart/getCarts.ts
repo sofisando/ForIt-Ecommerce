@@ -8,6 +8,7 @@ import {
   type CartRepository,
 } from "@forit/domain";
 import { Prisma } from "@infra/generated/prisma/client.js";
+import { GetCartsDTO, PaginatedResponseDTO } from "@app/DTOs/index.js";
 
 interface GetCartsDeps {
   cartRepository: CartRepository;
@@ -15,19 +16,28 @@ interface GetCartsDeps {
 
 interface GetCartsPayload {
   actor: AuthenticatedUser;
+  dto: GetCartsDTO;
 }
 
 export async function getCarts(
   { cartRepository }: GetCartsDeps,
-  { actor }: GetCartsPayload,
-): Promise<Cart[]> {
+  { actor, dto }: GetCartsPayload,
+): Promise<PaginatedResponseDTO<Cart>> {
   if (actor.role !== UserRole.ADMIN) {
     throw new UnauthorizedError();
   }
 
   const filters: Prisma.CartWhereInput = {};
 
-  const carts = await cartRepository.getAll(filters);
+  const { items, total } = await cartRepository.getAll(filters, {
+    skip: (dto.page - 1) * dto.limit,
+    take: dto.limit,
+  });
 
-  return carts;
+  return {
+    items,
+    total,
+    page: dto.page,
+    limit: dto.limit,
+  };
 }

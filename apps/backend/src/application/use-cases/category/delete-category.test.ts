@@ -20,7 +20,7 @@ describe("deleteCategory", async () => {
     );
     expect(result).toBeUndefined();
 
-    const categories = await categoryRepository.getAll();
+    const { items: categories } = await categoryRepository.getAll({}, { skip: 0, take: 20 });
     expect(categories).toHaveLength(1);
   });
   test("Should return error if category not found", async () => {

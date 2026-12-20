@@ -1,4 +1,4 @@
-import { Cart, CartRepository } from "@forit/domain";
+import { Cart, CartRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 import { PrismaClient } from "@infra/generated/prisma/client.js";
 import { CartMapper } from "@infra/mappers/cart.mapper.js";
 
@@ -24,15 +24,27 @@ export class CartRepositoryPrisma implements CartRepository {
     return CartMapper.toDomain(result);
   }
 
-  async getAll(filters: any): Promise<Cart[]> {
-    const results = await this.db.cart.findMany({
-      where: filters,
-      include: {
-        items: true,
-      },
-    });
+  async getAll(
+    filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Cart>> {
+    const [results, total] = await Promise.all([
+      this.db.cart.findMany({
+        where: filters,
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        skip,
+        take,
+        include: {
+          items: true,
+        },
+      }),
+      this.db.cart.count({ where: filters }),
+    ]);
 
-    return results.map(CartMapper.toDomain);
+    return {
+      items: results.map(CartMapper.toDomain),
+      total,
+    };
   }
 
   async save(cart: Cart): Promise<void> {

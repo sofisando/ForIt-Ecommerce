@@ -16,7 +16,7 @@ describe("deleteProduct", async () => {
     );
     expect(result).toBeUndefined();
 
-    const products = await productRepository.getAll();
+    const { items: products } = await productRepository.getAll({}, { skip: 0, take: 20 });
     expect(products).toHaveLength(1);
   });
 

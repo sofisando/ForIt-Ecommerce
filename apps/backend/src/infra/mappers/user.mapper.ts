@@ -1,4 +1,4 @@
-import { LoginResponseDTO } from "@app/DTOs/user.dto.js";
+import { LoginResponseDTO, UserResponseDTO } from "@app/DTOs/user.dto.js";
 import { User } from "@forit/domain";
 import { DNI } from "@forit/domain/dist/ValueObjects/DNI.js";
 import { Email } from "@forit/domain/dist/ValueObjects/Email.js";
@@ -31,12 +31,16 @@ export class UserMapper {
   static LoginResponseDTO(user: User, token: string): LoginResponseDTO {
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email.toString(),
-        role: user.role,
-      },
+      user: UserMapper.toResponseDTO(user),
+    };
+  }
+
+  static toResponseDTO(user: User): UserResponseDTO {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email.toString(),
+      role: user.role,
     };
   }
 }

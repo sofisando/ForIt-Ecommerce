@@ -1,4 +1,4 @@
-import { Product, ProductRepository } from "@forit/domain";
+import { Product, ProductRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 
 export class MockedProductRepository implements ProductRepository {
   products: Product[] = [];
@@ -11,8 +11,14 @@ export class MockedProductRepository implements ProductRepository {
     return this.products.find((product) => product.id === id) ?? null;
   }
 
-  async getAll(): Promise<Product[]> {
-    return this.products;
+  async getAll(
+    _filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Product>> {
+    return {
+      items: this.products.slice(skip, skip + take),
+      total: this.products.length,
+    };
   }
 
   async save(product: Product): Promise<void> {

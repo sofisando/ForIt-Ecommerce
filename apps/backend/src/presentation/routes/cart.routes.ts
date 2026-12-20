@@ -2,16 +2,17 @@
 //Este archivo SOLO conecta rutas con controllers
 
 import { Router } from "express";
-import { authMiddleware } from "@presentation/controllers/middleware/index.js";
+import { UserRole } from "@forit/domain";
+import { authMiddleware, requireRole } from "@presentation/controllers/middleware/index.js";
 import { addItemToCartController, createCartController, getCartByUserIdController, getCartsController } from "@presentation/controllers/cart.controller.js";
 
 const router = Router();
 
 //protected
-router.get("/", authMiddleware, getCartsController);
-router.post("/create", authMiddleware, createCartController);
-router.post("/addItem", authMiddleware, addItemToCartController);
-router.get("/getByUserId", authMiddleware, getCartByUserIdController);
+router.get("/", authMiddleware, requireRole(UserRole.ADMIN), getCartsController);
+router.post("/create", authMiddleware, requireRole(UserRole.CLIENT), createCartController);
+router.post("/addItem", authMiddleware, requireRole(UserRole.CLIENT), addItemToCartController);
+router.get("/getByUserId", authMiddleware, requireRole(UserRole.CLIENT), getCartByUserIdController);
 
 // router.get("/getById/:id", getCartByIdController);
 // router.delete("/delete/:id", authMiddleware, deleteCartController);

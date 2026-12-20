@@ -1,5 +1,5 @@
 import { PrismaClient } from "@infra/generated/prisma/client.js";
-import { Product, ProductRepository } from "@forit/domain";
+import { Product, ProductRepository, type PaginatedResult, type PaginationOptions } from "@forit/domain";
 import { ProductMapper } from "@infra/mappers/index.js";
 
 export class ProductRepositoryPrisma implements ProductRepository {
@@ -32,12 +32,24 @@ export class ProductRepositoryPrisma implements ProductRepository {
     return results.map(ProductMapper.toDomain);
   }
 
-  async getAll(filters: any): Promise<Product[]> {
-    const results = await this.db.product.findMany({
-      where: filters,
-    });
+  async getAll(
+    filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Product>> {
+    const [results, total] = await Promise.all([
+      this.db.product.findMany({
+        where: filters,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip,
+        take,
+      }),
+      this.db.product.count({ where: filters }),
+    ]);
 
-    return results.map(ProductMapper.toDomain);
+    return {
+      items: results.map(ProductMapper.toDomain),
+      total,
+    };
   }
 
   async save(product: Product): Promise<void> {

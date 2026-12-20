@@ -1,3 +1,5 @@
+import type { PaginationQueryDTO } from "./pagination.dto.js";
+
 //no se hace un createCartDTO porque no se le pasan items al crear el carrito
 // no se hace un getCartsDTO porque no es común filtrar acá, acá se filtraría por productos que tiene un carrito que todavia no se compra... por lo menos ahora no me sirve, depsues puede ser.
 
@@ -11,10 +13,20 @@ export interface getCartByUserIdDTO {
 
 // mepa que update de carrito no, sino que se va deleteando los items, agregando o limpiando el carrito y listo
 
+export interface GetCartsDTO extends PaginationQueryDTO {}
+
 export interface AddItemToCartDTO {
   productId: string;
   quantity: number;
   // variant? : string;
+}
+
+export interface CartSummaryResponseDTO {
+  id: string;
+  userId: string;
+  totalItems: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface CartItemResponseDTO {
