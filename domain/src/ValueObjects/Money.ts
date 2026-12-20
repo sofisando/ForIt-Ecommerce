@@ -18,7 +18,7 @@ export class Money {
   }
 
   private hasTwoDecimals(value: number): boolean {
-    return Math.round(value * 100) === value * 100;
+    return Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
   }
 
   get amount() {
