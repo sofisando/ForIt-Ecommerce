@@ -1,0 +1,125 @@
+# Arquitectura
+
+## Stack
+- Node.js 22, TypeScript 5.9 (strict), pnpm 10 (workspaces: `domain`, `apps/*`).
+- Backend: Express 5, cookie-parser, JWT (`jsonwebtoken`), bcryptjs, zod (validación), Prisma 7 + adapter-pg, PostgreSQL 17, Vitest 4.
+- Dominio compartido: `@forit/domain` (workspace).
+- Frontend (`apps/frontend`, **sin trackear en git**): React 18 + Vite 6 + Redux Toolkit + React Router + Tailwind/shadcn. Adaptado al backend actual en rama `add_frontend` (proxy `/api`, `src/api/client.js`, avisos para features sin backend).
+- Infra local: Docker Compose (`postgres`, `migration`, `backend`, y `studio` en profile `admin`).
+
+## Mapa de carpetas
+
+```text
+domain/src/                      @forit/domain — núcleo sin Express/Prisma
+├── entities/                    User, Product, Category, Cart, CartItem, Order, OrderItem, Discount, Variant, Stock
+├── ValueObjects/                Email, DNI, Money, Password, PasswordHash
+├── repos/                       Interfaces de repositorio (contratos que implementa infra)
+├── services/                    Interfaces de servicios (HashService, TokenProvider, EmailService)
+├── errors/                      types-errors.ts (errores de dominio)
+├── utils/                       Entity base, tipos de repositorio
+├── use-cases/                   LEGACY comentado (no se usa)
+└── index.ts                     Barrel público de entidades, errores, repos, services, utils, VOs
+
+apps/backend/src/
+├── index.ts                     Express: json, cookieParser, monta /products /categories /users /carts; puerto 3000
+├── application/
+│   ├── DTOs/                    DTOs de entrada/salida (product, user, category, cart, pagination)
+│   └── use-cases/               Casos de uso activos (product, user, category, cart) + tests colocados
+├── presentation/
+│   ├── controllers/             Reciben Request/Response, validan con zod, inyectan repos, llaman use cases; responden con response DTOs (mappers)
+│   │   └── middleware/          authMiddleware (cookie JWT → req.user), requireRole(rol...), errorHandler centralizado
+│   ├── validation/              Schemas zod por recurso (common, product, category, user, cart) + tests
+│   └── routes/                  Mapea método+path → authMiddleware/requireRole → controller
+├── infra/
+│   ├── prisma/                  schema.prisma, migrations/, prisma.ts (cliente), seed.ts
+│   ├── generated/prisma/        Cliente generado por Prisma (ignorado por git)
+│   ├── repos/                   Implementaciones Prisma de repos + mocks en repos/mocks/
+│   ├── mappers/                 toDomain / toPrisma / toResponseDTO (o toSummaryDTO) por entidad
+│   ├── services/                BcryptPasswordHasher, JwtTokenProvider + mocks
+│   └── container/               Instancias compartidas de repositorios (product, cart)
+├── types/express.d.ts           Extiende Request con `user` (AuthenticatedUser)
+├── index-test.ts                Script test:db
+└── dist/                        Build (ignorado por git)
+
+apps/frontend/src/               React: components, pages, guards (AuthGuard/RoleGuard), rutes/Private*, redux/, models/routes.ts, utilities/
+docker/postgres/init/            01-create-roles.sh: crea forit_app (DML), forit_migrator (DDL), forit_admin (ALL)
+```
+
+## Flujo de una petición
+
+```text
+HTTP request
+  → index.ts (montaje de rutas)
+  → presentation/routes/*.routes.ts      (endpoint + authMiddleware y requireRole si es protegida)
+  → presentation/controllers/*.controller.ts
+      - toma req.user / req.body / req.params / req.query
+      - valida y parsea con un schema zod (@presentation/validation) → DTO de entrada (@app/DTOs)
+      - inyecta dependencias: { productRepository } desde infra/container o instanciadas en el controller
+      - llama al caso de uso
+      - responde con response DTO plano vía mapper (nunca la entidad cruda)
+  → application/use-cases/*/*.ts
+      - valida actor/rol, construye entidades/VOs del dominio
+      - opera contra interfaces de repositorio
+  → infra/repos/*-repo-implementation.ts
+      - Prisma + mapper toDomain/toPrisma
+  → PostgreSQL
+
+Errores: los controllers no hacen try/catch; Express 5 reenvía el error (incluido `ZodError` síncrono dentro de un handler async)
+al errorHandler central (presentation/controllers/middleware/error.middleware.ts), que mapea errores de dominio (@forit/domain)
+y de validación a status HTTP (400/401/403/404/409/500). Si `res.headersSent`, delega con `next(error)`.
+```
+
+Respuesta: el controller devuelve JSON (o 204) con un response DTO plano (no la entidad con campos privados).
+
+## Responsabilidades y dónde buscar
+
+| Necesito... | Buscar en |
+|---|---|
+| Endpoint HTTP / middleware / status codes | `apps/backend/src/presentation/` |
+| Regla de negocio de un caso de uso | `apps/backend/src/application/use-cases/<entidad>/` |
+| Entidad, Value Object, error de dominio | `domain/src/entities/`, `ValueObjects/`, `errors/types-errors.ts` |
+| Contrato de persistencia | `domain/src/repos/` |
+| Consulta Prisma concreta | `apps/backend/src/infra/repos/` |
+| Conversión dominio ↔ Prisma | `apps/backend/src/infra/mappers/` |
+| Tablas, relaciones, enums | `apps/backend/src/infra/prisma/schema.prisma` |
+| JWT / hash / token | `apps/backend/src/infra/services/` |
+| Roles y permisos de DB / Docker | `docker-compose.yml`, `docker/postgres/init/01-create-roles.sh` |
+| UI React | `apps/frontend/src/` (con cautela: sin trackear) |
+
+## Decisiones y particularidades importantes
+
+- **Aliases backend:** `@app/*`, `@infra/*`, `@presentation/*` (tsconfig y vitest.config). Imports relativos a archivos compilados usan extensión `.js`.
+- **@forit/domain se consume compilado:** `main: dist/index.js`. Cambios en `domain/src` no se reflejan en backend hasta `pnpm --filter @forit/domain build`.
+- **Use cases viven en backend**, no en domain (los de `domain/src/use-cases` están comentados). `domain/src/index.ts` no exporta use-cases.
+- **Casos de uso con inyección manual:** cada use case recibe `{ repo }` y payload `{ actor, dto }`; no hay framework de DI. `infra/container/repositories.ts` solo cubre product y cart; user controller instancia sus repos/servicios.
+- **Auth:** login setea cookie httpOnly `access_token` con JWT; `authMiddleware` verifica y setea `req.user = { userId, role }`. `requireRole(...roles)` rechaza temprano con 401/403 en rutas; además los use cases siguen validando `actor.role` como invariante (ADMIN para productos/categorías/gestión de usuarios; CLIENT para carrito).
+- **Entidades:** constructor con validaciones (ej. `Product.validateName`, `Email`, `DNI`, `Money`); setters como `changeName()`.
+- **Errores:** centralizados en `errorHandler` (`error.middleware.ts`): `ZodError` → 400 con `{ message: "Validation error", errors: [{ field, message }] }`; not found → 404; already exists → 409; `IncorrectPasswordError` → 401; `PasswordReuseError` → 400; `UnauthorizedError` (rol) → 403; JSON inválido → 400; desconocido → 500 (se loguea). Las rutas inexistentes responden 404 JSON.
+- **Validación (zod):** schemas en `presentation/validation/*.schema.ts`; cada controller hace `schema.parse(req.body | req.params | req.query)` y pasa el resultado tipado al use case. Validar en presentación evita acoplar `domain`/`application` a zod y devuelve 400 antes de tocar repos. Reglas HTTP (paginación, refinamientos de filtros, mensajes) viven en schemas; invariantes de negocio siguen en entidades/VOs/use cases.
+- **Paginación:** `Repository.getAll(filters, { skip, take })` en `domain/src/utils/types/repository.ts` devuelve `{ items, total }`. Query `page` (default 1), `limit` (default 20, max 100); DTOs `PaginationQueryDTO`/`PaginatedResponseDTO<T>` en `application/DTOs/pagination.dto.ts`; los controllers responden `{ items, total, page, limit }` con `items` mapeados a response DTO. Repos Prisma usan `findMany` + `count` con `orderBy` estable.
+- **Modelo Prisma:** User (role ADMIN/CLIENT, passwordHash), Product (price Decimal 10,2), Category, Variant, Discount (PERCENTAGE/FIXED_AMOUNT), Cart 1-1 User, CartItem (unique cartId+productId), Order/OrderItem (snapshot Json). `Stock` está comentado.
+- **Entidades/dominio sin cablear al backend:** Discount, Order, Stock, Variant existen en dominio/schema, pero no tienen repos/use cases/controllers/routes en backend todavía.
+- **Test files legacy:** varios tests de cart están comentados (se conservan como baseline; Vitest los marca como suite vacía). `vitest.config.ts` excluye `dist/**`; `tsconfig.json` excluye `src/**/*.test.ts` del build.
+- **Prisma:** cliente generado en `src/infra/generated/prisma` (ignorado). Migraciones en `src/infra/prisma/migrations`. Docker usa `forit_migrator` para `migrate deploy` y `forit_app` para el backend; `studio` usa `forit_admin` en 127.0.0.1:5555.
+- **Seed:** `src/infra/prisma/seed.ts` (idempotente) crea admin/cliente demo, categorías y productos. Requiere `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD` (emails con default `admin@forit.local` / `cliente@forit.local`); comando `pnpm --filter backend seed` o `prisma db seed`. Detalle en `docs/API.md`.
+- **Frontend (adaptado en rama `add_frontend`):** `src/api/client.js` centraliza fetch a `/api` (proxy de Vite → `http://localhost:3000`, con `credentials: "include"`), normaliza entidades (`_name`, `_price.value`, etc.) y adapta listados paginados con `getItems(data)` (`data.items` o array legacy). Las secciones sin backend (pedidos, descuentos, favoritos, variantes/stock, subida de imágenes) muestran aviso (`UnavailableNotice`); el carrito es local (localStorage). La UI legacy pide `limit=100` para conservar su paginado cliente. Ver `docs/API.md` y `docs/CURRENT_TASK.md`.
+- **Sin tests e2e ni CI de pruebas** en este repo; verificación funcional manual.
+
+## Endpoints actuales (montados en index.ts)
+
+| Prefijo | Públicos | Protegidos (cookie JWT) |
+|---|---|---|
+| `/products` | `GET /`, `GET /getById/:id` | `POST /create`, `PATCH /update/:id`, `DELETE /delete/:id` |
+| `/categories` | `GET /`, `GET /getById/:id` | `POST /create`, `PATCH /update/:id`, `DELETE /delete/:id` |
+| `/users` | `POST /register`, `POST /login`, `POST /logout` | `GET /me` (autenticado); `GET /`, `GET /getById/:id`, `DELETE /delete/:id` (ADMIN); `PATCH /update/:id` (propio o ADMIN); `PATCH /changePassword` (propio) |
+| `/carts` | — | `GET /` (ADMIN); `POST /create`, `POST /addItem`, `GET /getByUserId` (CLIENT) |
+
+Notas de contrato: respuestas planas vía DTOs (`ProductResponseDTO`, `CategoryResponseDTO`, `UserResponseDTO = { id, name, email, role }`, `CartSummaryResponseDTO`, `CartResponseDTO`). Los listados devuelven el envelope paginado `{ items, total, page, limit }` (`page=1`, `limit=20`, máximo `100`). Ver detalle de endpoints, validaciones y errores en `docs/API.md`.
+
+## Comandos y entorno
+
+- Backend dev: `pnpm --filter backend run dev` (lee `.dev.env` vía `--env-file`).
+- Seed: `pnpm --filter backend seed` (lee `.dev.env`; requiere `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD`).
+- Docker Compose lee `.env`; ver `.example.env`.
+- Orden de build Docker: instalar deps → build domain → prisma generate → build backend → imagen producción con `forit_app`.
+- Frontend no está incluido en `docker-compose.yml`.

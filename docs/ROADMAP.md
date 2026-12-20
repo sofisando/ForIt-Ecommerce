@@ -1,0 +1,135 @@
+# Roadmap y criterios de trabajo
+
+Documento de planificación. Define **en qué orden conviene construir** y **qué criterios usar para no descarrilar**.
+El detalle de bugs/pendientes concretos vive en `docs/implementacion.md`; el estado de la tarea actual en `docs/CURRENT_TASK.md`.
+
+## Preferencias del proyecto (fijas)
+
+- **Backend primero en lo estructural.** Es la parte más ordenada y está pensada con Clean Architecture/DDD; se prioriza mantenerla mantenible antes que sumar features rápido.
+- **Frontend: se va a rehacer/refactorizar.** Hay cosas que gustan y muchas otras no (estética e implementación). No invertir tiempo en pulir la UI actual; sirve como referencia funcional.
+- **No agregar dependencias sin consultar** (backend y frontend).
+- **No usar MinIO.** El objetivo es desplegar en servicios gratuitos; MinIO es self-hosted y necesita servidor + disco persistente. Alternativas de storage a evaluar más adelante (R2/Supabase/Cloudinary).
+- **Mantenibilidad > velocidad.** Casos de uso chicos, contratos claros, tests donde aportan, sin abstracciones innecesarias.
+- **Cambios locales protegidos.** `apps/frontend/` sigue sin trackear; no commitear ni borrar sin pedido explícito.
+- **Desarrollo local; Docker para producción/pruebas de integración (2026-12-19).** El día a día usa PostgreSQL local (`for_it`, usuario `sofi`) + backend/frontend locales. Docker (PostgreSQL 17, roles `forit_*`, imágenes) se retoma recién cuando se quiera probar como producción; no se reconstruyen imágenes en cada cambio.
+
+## Estilo de acompañamiento esperado
+
+- Dar recomendaciones concretas sobre **cómo implementar**, no solo ejecutar lo pedido.
+- Avisar cuando algo esté **mal planteado o no convenga**, explicando el porqué y una alternativa.
+- Priorizar **mantenibilidad y claridad** sobre cantidad de features.
+- Proponer el orden de trabajo y frenar cuando se esté abriendo demasiados frentes.
+- Consultar antes de agregar dependencias o tomar decisiones estructurales.
+- Explicar trade-offs en lenguaje claro, sin sobreingeniería.
+
+## Estrategia recomendada: contratos primero + vertical slices
+
+No conviene “terminar todo el backend y recién después el frontend”, ni tampoco “ir haciendo el frontend sobre contratos inestables”.
+
+1. **Estabilizar contratos de backend** (DTOs de respuesta, errores, auth, validación, paginación). Es barato ahora y evita rehacer todo después.
+2. **Primer slice vertical de frontend** (auth + catálogo + admin de productos/categorías) sobre esos contratos. Valida el diseño y da progreso visible.
+3. **Slices siguientes end-to-end** (carrito + stock + checkout + pedidos; después descuentos; después imágenes). Cada feature se cierra backend + frontend + tests + documentación.
+4. **Extras** (favoritos, variantes, dashboard) recién cuando el núcleo esté estable.
+
+Regla: **una fase a la vez**, sin abrir frentes en paralelo. Si una decisión no está clara, se anota en `docs/implementacion.md` y se consulta antes de codificar.
+
+## Fases
+
+### Fase 0 — Fundaciones de backend (prioridad máxima)
+
+Objetivo: que la API tenga un contrato limpio y consistente antes de que el frontend dependa de ella.
+
+> Estado (2026-12-19): 0.1–0.6 **implementados y verificados** (build dominio/backend + 71 tests unitarios + prueba manual de API local con 44 comprobaciones). 0.7 parcial: hay tests unitarios de validación/paginación/errores/use cases; falta test de integración automatizado con DB. Docker/roles/PG17 quedan pospuestos para pruebas de producción. Ver `docs/CURRENT_TASK.md`.
+
+- [x] **0.1 DTOs de respuesta + mappers** para `Product`, `Category`, `User`, `Cart`.
+  - Se agregaron `ProductResponseDTO`, `CategoryResponseDTO`, `UserResponseDTO`, `CartSummaryResponseDTO` y métodos `toResponseDTO`/`toSummaryDTO` en `infra/mappers`. `UserResponseDTO` no expone `DNI` ni `passwordHash`; el registro ahora devuelve DTO público.
+- [x] **0.2 Manejo centralizado de errores** (middleware): error de dominio → status HTTP; eliminar `try/catch` repetidos en controllers.
+  - `presentation/controllers/middleware/error.middleware.ts`; `UnauthorizedError` (roles) → 403; JSON inválido → 400; desconocido → 500.
+- [x] **0.3 Auth de presentación**: `GET /users/me` y middleware `requireRole`.
+  - `GET /users/me` en `user.routes.ts` + use case `getMe`; `role.middleware.ts` aplicado a productos, categorías, usuarios y carritos. Las reglas siguen también en los use cases.
+- [x] **0.4 Validación de entrada**: zod (`zod@^4.6.7`) en `presentation/validation/*.schema.ts`; controllers parsean query/params/body y `errorHandler` mapea `ZodError` → 400 con errores por campo. Reglas detalladas en `docs/API.md`.
+- [x] **0.5 Paginación estándar** para listados: envelope `{ items, total, page, limit }`, `page` default 1 y `limit` default 20 (máximo 100). Implementada en dominio (`Repository.getAll`), use cases, repos Prisma/mocks y controllers.
+- [x] **0.6 Seed de datos demo** (admin, cliente, categorías, productos) idempotente en `infra/prisma/seed.ts`, configurado en Prisma y documentado en `docs/API.md`; credenciales por `SEED_*` en `.dev.env`.
+- [ ] **0.7 Tests** de los puntos anteriores: hechos los unitarios (use cases, validación zod, Money, mappers/errores) y la prueba manual de API local (44 comprobaciones); **falta** test de integración automatizado de controllers/repos/seed con DB.
+
+**Criterio de salida:** contratos documentados en `docs/API.md`, frontend puede consumir sin normalizadores, errores HTTP consistentes.
+
+### Fase 1 — Frontend base (cascarón nuevo)
+
+Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
+
+- [ ] **1.1 Decidir reescritura vs refactor** (ver “Decisiones pendientes”). Antes de tocar nada, definir si se conserva `apps/frontend` como baseline.
+- [ ] **1.2 Definir stack de UI**: Tailwind + shadcn/ui (ya presentes), TypeScript para código nuevo, estado de servidor (evaluar TanStack Query) y formularios (evaluar react-hook-form). **Consultar dependencias.**
+- [ ] **1.3 Layout, navegación y sistema de componentes** (sin Bootstrap CDN, sin React UMD, sin TinyMCE si no se usa).
+- [ ] **1.4 Auth**: login, registro, logout, rehidratación con `/users/me`, guards por rol.
+- [ ] **1.5 Catálogo**: listado, búsqueda, filtro por categoría, detalle.
+- [ ] **1.6 Admin**: CRUD de productos y categorías.
+- [ ] **1.7 Tests mínimos** de componentes/flujo crítico.
+
+**Criterio de salida:** auth + catálogo + admin funcionan contra la API estable, sin workarounds de normalización.
+
+### Fase 2 — Carrito, stock y checkout (slice vertical)
+
+Backend:
+- [ ] **2.1 Completar carrito**: actualizar cantidad, eliminar ítem, vaciar; `addItem` devuelve el carrito actualizado; corregir precios (`Money.toNumber()`).
+- [ ] **2.2 Definir stock** (ver decisiones): recomendación inicial **stock a nivel producto**; variantes en fase aparte.
+- [ ] **2.3 Checkout/Orders**: creación transaccional desde el carrito con snapshot de nombre/precio, descuento de stock y estados de pedido.
+- [ ] **2.4 Endpoints de pedidos**: cliente ve los propios; admin ve todos y cambia estado.
+
+Frontend:
+- [ ] **2.5 Carrito real contra backend** (reemplazar localStorage).
+- [ ] **2.6 Checkout + “mis pedidos” + admin de pedidos.**
+
+**Criterio de salida:** compra end-to-end con stock y pedido persistido.
+
+### Fase 3 — Descuentos
+
+- [ ] **3.1 Reglas de negocio**: alcance (producto/categoría/global), tipo (%/monto fijo), vigencia, acumulación.
+- [ ] **3.2 CRUD admin + aplicación en carrito/checkout + snapshot en el pedido.**
+- [ ] **3.3 Front**: administración y precios finales.
+
+**Criterio de salida:** descuento aplicado, persistido y visible en el pedido.
+
+### Fase 4 — Imágenes
+
+- [ ] **4.1 Definir proveedor gratuito** (R2/Supabase/Cloudinary) y política de tamaños/formatos.
+- [ ] **4.2 Puerto `FileStorage` + adapter + endpoint de subida (ADMIN).**
+- [ ] **4.3 Front**: subida con preview; `Product.imageUrl` se mantiene como contrato.
+
+### Fase 5 — Extras (no empezar antes de validar Fases 0–2)
+
+- [ ] Favoritos.
+- [ ] Variantes (solo si el negocio realmente las necesita).
+- [ ] Reviews/valoraciones, dashboard, reportes.
+- [ ] Documentación OpenAPI/Swagger si el proyecto crece.
+
+## Decisiones tomadas
+
+- **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` actual queda como referencia/baseline. Antes de reescribir, decidir si se commitea como baseline (pedir autorización).
+- **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
+- **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
+- **Validación (2026-12-19):** zod en la capa de presentación; dependencia aprobada por el usuario.
+- **Seed (2026-12-19):** script idempotente; contraseñas demo solo por variables de entorno `SEED_*`.
+- **Arranque (2026-12-18):** Fase 0.1 + 0.2 + 0.3 (DTOs de respuesta, errores centralizados y `/users/me`).
+- **Entorno (2026-12-19):** desarrollo diario local con PostgreSQL local (`for_it`/`sofi`) y apps locales; Docker (PG17 + roles `forit_*`) reservado para pruebas de producción. Seed ya ejecutado en la base local.
+
+## Decisiones pendientes (condicionan el orden)
+
+1. **Stock**: ¿producto simple o variantes? Recomendación: producto simple primero; variantes solo si hay talles/colores reales.
+2. **Descuentos**: alcance, tipos y reglas de acumulación.
+3. **Stack frontend**: TS, Tailwind/shadcn, React Query, react-hook-form. Confirmar antes de instalar.
+4. **Deploy gratuito**: proveedor de frontend, backend, DB y storage (definir antes de Fase 4).
+
+## Primer paso concreto (recomendado)
+
+1. Fase **0.1–0.6**: **implementada y probada en local** (build dominio/backend, tests unitarios y smoke test de API real).
+2. Docker/roles/PostgreSQL 17: retomar recién para pruebas de integración o antes de desplegar.
+3. Arrancar Fase **1** con el cascarón de frontend nuevo sobre los contratos de `docs/API.md`.
+
+## Reglas para no descarrilar
+
+- Una fase a la vez; no mezclar refactors grandes con features.
+- Cada endpoint nuevo: DTO + use case + repo + mapper + tests + documentación.
+- No agregar features al frontend legacy.
+- No introducir patrones “de moda” sin necesidad (event bus, CQRS, microservicios, etc.).
+- Si algo no se puede explicar en una frase, probablemente sea demasiado para este momento.
