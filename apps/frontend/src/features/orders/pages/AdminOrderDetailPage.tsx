@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
 import type { OrderState } from "@/shared/api/types";
-import { formatDate, formatMoney } from "@/shared/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -19,6 +19,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Select } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { OrderItemsList } from "../components/OrderItemsList";
+import { OrderTotals } from "../components/OrderTotals";
 import { useOrder, useUpdateOrderState } from "../hooks/use-orders";
 import {
   NEXT_ORDER_STATES,
@@ -108,14 +109,7 @@ export function AdminOrderDetailPage() {
               </CardHeader>
               <CardContent className="space-y-5">
                 <OrderItemsList items={order.items} />
-                <div className="flex items-center justify-between border-t border-line pt-4">
-                  <span className="text-sm font-medium text-ink-600">
-                    Total
-                  </span>
-                  <span className="text-xl font-bold text-ink-950">
-                    {formatMoney(order.total)}
-                  </span>
-                </div>
+                <OrderTotals order={order} />
               </CardContent>
             </Card>
 

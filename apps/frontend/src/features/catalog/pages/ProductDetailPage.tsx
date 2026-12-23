@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { AddToCartButton } from "@/features/cart/components/AddToCartButton";
 import { useAuth } from "@/features/auth/use-auth";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
-import { formatMoney } from "@/shared/lib/format";
+import { formatDiscountValue, formatMoney } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -105,9 +105,27 @@ export function ProductDetailPage() {
           <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink-950 sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-4 text-3xl font-bold text-ink-950">
-            {formatMoney(product.price)}
-          </p>
+          <div className="mt-4 flex flex-wrap items-baseline gap-3">
+            <p className="text-3xl font-bold text-ink-950">
+              {formatMoney(product.finalPrice ?? product.price)}
+            </p>
+            {product.discount && (
+              <>
+                <p className="text-lg font-medium text-ink-400 line-through">
+                  {formatMoney(product.price)}
+                </p>
+                <Badge variant="success">
+                  −
+                  {formatDiscountValue(
+                    product.discount.type,
+                    product.discount.value,
+                  )}
+                  {" · "}
+                  {product.discount.name}
+                </Badge>
+              </>
+            )}
+          </div>
           {product.stock > 0 ? (
             <p className="mt-1 text-sm text-ink-500">
               Stock disponible: {product.stock}

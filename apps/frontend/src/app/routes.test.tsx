@@ -24,6 +24,12 @@ const ORDER = {
   customerName: CLIENT.name,
   customerEmail: CLIENT.email,
   state: "PENDING" as const,
+  subtotal: 1299.99,
+  offerDiscount: 0,
+  couponDiscount: 0,
+  discountTotal: 0,
+  couponCode: null,
+  coupon: null,
   total: 1299.99,
   date: "2026-12-23T12:00:00.000Z",
   items: [
@@ -32,6 +38,9 @@ const ORDER = {
       name: "Producto Demo",
       imageUrl: "",
       unitPrice: 1299.99,
+      originalUnitPrice: 1299.99,
+      discount: 0,
+      discountApplied: null,
       quantity: 1,
       subtotal: 1299.99,
     },
@@ -78,6 +87,13 @@ function setupFetch({ me, loginAs }: MockOptions) {
     }
     if (path.endsWith("/products")) return json(200, emptyPage());
     if (path.endsWith("/categories")) return json(200, emptyPage(100));
+    if (
+      path.endsWith("/discounts/offers") ||
+      path.endsWith("/discounts/coupons")
+    ) {
+      return json(200, emptyPage(30));
+    }
+    if (path.endsWith("/discounts")) return json(200, emptyPage(10));
     if (path.includes("/orders/updateState/") && method === "PATCH") {
       const body =
         typeof init?.body === "string"
@@ -351,20 +367,57 @@ describe("rutas y control de acceso", () => {
     ).toBeInTheDocument();
   });
 
-  it("Ofertas y Cupones muestran sus páginas de próximamente", async () => {
+  it("Ofertas y Cupones muestran datos reales o su estado vacío", async () => {
     fetchMock.mockImplementation(setupFetch({ me: { status: 401 } }));
     const router = renderAt("/ofertas");
 
     expect(
       await screen.findByRole("heading", { name: /^ofertas$/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/próximamente/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /no hay ofertas activas/i }),
+    ).toBeInTheDocument();
 
     await router.navigate("/cupones");
 
     expect(
       await screen.findByRole("heading", { name: /^cupones$/i }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: /no hay cupones disponibles/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("ADMIN puede ver la lista de descuentos", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    renderAt("/admin/descuentos");
+
+    expect(
+      await screen.findByRole("heading", { name: /descuentos y cupones/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: /todavía no hay descuentos/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("CLIENT en /admin/descuentos va a /sin-permiso", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    const router = renderAt("/admin/descuentos");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /no tenés permiso para entrar acá/i,
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sin-permiso");
   });
 
   it("una ruta inexistente muestra 404", async () => {

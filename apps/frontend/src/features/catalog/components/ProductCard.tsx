@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatMoney } from "@/shared/lib/format";
+import { formatDiscountValue, formatMoney } from "@/shared/lib/format";
 import type { Product } from "@/shared/api/types";
 import { Badge } from "@/shared/ui/badge";
 import { ProductImage } from "./ProductImage";
@@ -31,14 +31,24 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink-900">
           {product.name}
         </h3>
-        {product.stock <= 0 && (
-          <Badge variant="danger" className="mt-1 w-fit">
-            Sin stock
-          </Badge>
-        )}
-        <p className="mt-auto pt-2 text-base font-bold text-ink-950">
-          {formatMoney(product.price)}
-        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {product.stock <= 0 && <Badge variant="danger">Sin stock</Badge>}
+          {product.discount && (
+            <Badge variant="success">
+              −{formatDiscountValue(product.discount.type, product.discount.value)}
+            </Badge>
+          )}
+        </div>
+        <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-2">
+          <p className="text-base font-bold text-ink-950">
+            {formatMoney(product.finalPrice ?? product.price)}
+          </p>
+          {product.discount && (
+            <p className="text-xs font-medium text-ink-400 line-through">
+              {formatMoney(product.price)}
+            </p>
+          )}
+        </div>
       </div>
     </Link>
   );

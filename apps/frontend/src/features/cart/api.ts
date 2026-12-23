@@ -37,3 +37,11 @@ export function removeItem(productId: string): Promise<Cart> {
 export function clearCart(): Promise<Cart> {
   return api.post<Cart>("/carts/clear");
 }
+
+export function applyCoupon(code: string): Promise<Cart> {
+  return api.post<Cart>("/carts/applyCoupon", { code });
+}
+
+export function removeCoupon(): Promise<Cart> {
+  return api.delete<Cart>("/carts/removeCoupon");
+}

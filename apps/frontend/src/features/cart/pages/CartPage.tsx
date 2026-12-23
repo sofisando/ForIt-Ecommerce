@@ -3,9 +3,10 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  TicketPercent,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ProductImage } from "@/features/catalog/components/ProductImage";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
@@ -14,13 +15,16 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorState } from "@/shared/ui/error-state";
+import { Input } from "@/shared/ui/input";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
+  useApplyCoupon,
   useCart,
   useCheckout,
   useClearCart,
   useRemoveCartItem,
+  useRemoveCoupon,
   useUpdateCartItem,
 } from "../hooks/use-cart";
 
@@ -31,8 +35,12 @@ export function CartPage() {
   const removeItem = useRemoveCartItem();
   const clearCart = useClearCart();
   const checkout = useCheckout();
+  const applyCoupon = useApplyCoupon();
+  const removeCoupon = useRemoveCoupon();
   const navigate = useNavigate();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   if (cartQuery.isLoading) {
     return (
@@ -101,6 +109,30 @@ export function CartPage() {
     });
   };
 
+  const handleApplyCoupon = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const code = couponInput.trim();
+
+    if (!code) {
+      setCouponError("Ingresá un código de cupón.");
+      return;
+    }
+
+    setCouponError(null);
+
+    try {
+      await applyCoupon.mutateAsync(code);
+      setCouponInput("");
+    } catch (error) {
+      setCouponError(getErrorMessage(error));
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setCouponError(null);
+    removeCoupon.mutate();
+  };
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -165,8 +197,27 @@ export function CartPage() {
                     {item.name}
                   </Link>
                   <p className="text-xs text-ink-500">
-                    {formatMoney(item.price)} c/u · Stock: {item.stock}
+                    {item.discount > 0 ? (
+                      <>
+                        <span className="line-through">
+                          {formatMoney(item.originalPrice)}
+                        </span>{" "}
+                        <span className="font-semibold text-ink-800">
+                          {formatMoney(item.price)}
+                        </span>{" "}
+                        c/u
+                      </>
+                    ) : (
+                      `${formatMoney(item.price)} c/u`
+                    )}{" "}
+                    · Stock: {item.stock}
                   </p>
+                  {item.discountApplied && (
+                    <p className="text-xs font-medium text-emerald-700">
+                      {item.discountApplied.name}: −
+                      {formatMoney(item.discount)}
+                    </p>
+                  )}
                   {outOfStock && (
                     <p className="text-xs font-medium text-red-600" role="alert">
                       Stock insuficiente. Disponible: {item.stock}.
@@ -242,11 +293,106 @@ export function CartPage() {
         <aside className="h-fit space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card lg:sticky lg:top-24">
           <h2 className="text-base font-semibold text-ink-950">Resumen</h2>
 
+          <div className="space-y-2 border-b border-line pb-4">
+            {cart.coupon ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
+                      <TicketPercent
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {cart.coupon.code}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-emerald-700">
+                      {cart.coupon.name} · −{formatMoney(cart.coupon.discount)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-2 text-emerald-800 hover:bg-emerald-100"
+                    disabled={removeCoupon.isPending || isCheckingOut}
+                    onClick={handleRemoveCoupon}
+                  >
+                    Quitar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleApplyCoupon} className="space-y-2" noValidate>
+                <label
+                  htmlFor="cart-coupon"
+                  className="block text-xs font-medium text-ink-600"
+                >
+                  Cupón de descuento
+                </label>
+                {cart.couponCode && (
+                  <p className="text-xs text-amber-700" role="status">
+                    El cupón {cart.couponCode} no está vigente o no aplica a tu
+                    carrito.
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <Input
+                    id="cart-coupon"
+                    type="text"
+                    value={couponInput}
+                    maxLength={30}
+                    placeholder="Ej.: BIENVENIDO10"
+                    aria-invalid={Boolean(couponError)}
+                    onChange={(event) => {
+                      setCouponInput(event.target.value.toUpperCase());
+                      setCouponError(null);
+                    }}
+                    className="uppercase"
+                  />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    disabled={applyCoupon.isPending || isCheckingOut}
+                  >
+                    {applyCoupon.isPending ? "Aplicando..." : "Aplicar"}
+                  </Button>
+                </div>
+                {couponError && (
+                  <p className="text-xs font-medium text-red-600" role="alert">
+                    {couponError}
+                  </p>
+                )}
+              </form>
+            )}
+          </div>
+
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-ink-500">Productos</dt>
               <dd className="font-medium text-ink-800">{cart.totalItems}</dd>
             </div>
+            <div className="flex justify-between">
+              <dt className="text-ink-500">Subtotal</dt>
+              <dd className="font-medium text-ink-800">
+                {formatMoney(cart.subtotal)}
+              </dd>
+            </div>
+            {cart.offerDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Descuento por ofertas</dt>
+                <dd className="font-medium">
+                  −{formatMoney(cart.offerDiscount)}
+                </dd>
+              </div>
+            )}
+            {cart.couponDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Cupón {cart.coupon?.code}</dt>
+                <dd className="font-medium">
+                  −{formatMoney(cart.couponDiscount)}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-line pt-3 text-base">
               <dt className="font-semibold text-ink-900">Total</dt>
               <dd className="font-bold text-ink-950">

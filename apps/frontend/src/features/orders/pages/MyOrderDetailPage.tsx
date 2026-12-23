@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
-import { formatDate, formatMoney } from "@/shared/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -9,6 +9,7 @@ import { ErrorState } from "@/shared/ui/error-state";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { OrderItemsList } from "../components/OrderItemsList";
+import { OrderTotals } from "../components/OrderTotals";
 import { useOrder } from "../hooks/use-orders";
 import { ORDER_STATE_BADGE, ORDER_STATE_LABELS } from "../order-status";
 
@@ -60,12 +61,7 @@ export function MyOrderDetailPage() {
             </CardHeader>
             <CardContent className="space-y-5">
               <OrderItemsList items={order.items} />
-              <div className="flex items-center justify-between border-t border-line pt-4">
-                <span className="text-sm font-medium text-ink-600">Total</span>
-                <span className="text-xl font-bold text-ink-950">
-                  {formatMoney(order.total)}
-                </span>
-              </div>
+              <OrderTotals order={order} />
             </CardContent>
           </Card>
         </>

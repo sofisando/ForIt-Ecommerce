@@ -6,6 +6,7 @@ import {
   Package,
   Store,
   Tags,
+  TicketPercent,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -21,6 +22,12 @@ const navItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/productos", label: "Productos", icon: Package, end: false },
   { to: "/admin/categorias", label: "Categorías", icon: Tags, end: false },
+  {
+    to: "/admin/descuentos",
+    label: "Descuentos",
+    icon: TicketPercent,
+    end: false,
+  },
   { to: "/admin/pedidos", label: "Pedidos", icon: ClipboardList, end: false },
 ];
 

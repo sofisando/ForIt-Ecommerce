@@ -8,6 +8,8 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { RouteErrorPage } from "./pages/RouteErrorPage";
 import { AccountPage } from "@/features/account/pages/AccountPage";
 import { AdminCategoriesPage } from "@/features/admin/categories/pages/AdminCategoriesPage";
+import { AdminDiscountFormPage } from "@/features/admin/discounts/pages/AdminDiscountFormPage";
+import { AdminDiscountsPage } from "@/features/admin/discounts/pages/AdminDiscountsPage";
 import { AdminOrderDetailPage } from "@/features/orders/pages/AdminOrderDetailPage";
 import { AdminOrdersPage } from "@/features/orders/pages/AdminOrdersPage";
 import { MyOrderDetailPage } from "@/features/orders/pages/MyOrderDetailPage";
@@ -21,10 +23,8 @@ import { RegisterPage } from "@/features/auth/pages/RegisterPage";
 import { CartPage } from "@/features/cart/pages/CartPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { ProductDetailPage } from "@/features/catalog/pages/ProductDetailPage";
-import {
-  CouponsPage,
-  OffersPage,
-} from "@/features/marketing/pages/ComingSoonPage";
+import { CouponsPage } from "@/features/marketing/pages/CouponsPage";
+import { OffersPage } from "@/features/marketing/pages/OffersPage";
 
 export const routes: RouteObject[] = [
   {
@@ -92,6 +92,12 @@ export const routes: RouteObject[] = [
           { path: "productos/nuevo", element: <ProductFormPage /> },
           { path: "productos/:id/editar", element: <ProductFormPage /> },
           { path: "categorias", element: <AdminCategoriesPage /> },
+          { path: "descuentos", element: <AdminDiscountsPage /> },
+          { path: "descuentos/nuevo", element: <AdminDiscountFormPage /> },
+          {
+            path: "descuentos/:id/editar",
+            element: <AdminDiscountFormPage />,
+          },
           { path: "pedidos", element: <AdminOrdersPage /> },
           { path: "pedidos/:id", element: <AdminOrderDetailPage /> },
         ],

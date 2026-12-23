@@ -6,9 +6,11 @@ import { useAuth } from "@/features/auth/use-auth";
 import { checkout } from "@/features/orders/api";
 import {
   addItem,
+  applyCoupon,
   clearCart,
   createCart,
   getCart,
+  removeCoupon,
   removeItem,
   updateItem,
 } from "../api";
@@ -104,6 +106,37 @@ export function useClearCart() {
       toast.success("Carrito vaciado");
     },
     onError: (error) => {
+      toast.error(getErrorMessage(error));
+    },
+  });
+}
+
+export function useApplyCoupon() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (code: string) => applyCoupon(code),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
+      toast.success("Cupón aplicado");
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+    },
+  });
+}
+
+export function useRemoveCoupon() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: removeCoupon,
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
+      toast.success("Cupón quitado");
+    },
+    onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       toast.error(getErrorMessage(error));
     },
   });
