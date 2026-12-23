@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parsePrice, productSchema } from "./schemas";
+import { parsePrice, parseStock, productSchema } from "./schemas";
 
 const base = {
   name: "Notebook",
   description: "Una notebook",
   imageUrl: "",
   price: "1299.99",
+  stock: "10",
   categoryId: "cat-1",
 };
 
@@ -48,5 +49,24 @@ describe("productSchema", () => {
     expect(parsePrice("1299,50")).toBe(1299.5);
     expect(parsePrice("")).toBeNull();
     expect(parsePrice("abc")).toBeNull();
+  });
+
+  it("acepta stock 0 y rechaza negativos o decimales", () => {
+    expect(productSchema.safeParse({ ...base, stock: "0" }).success).toBe(true);
+    expect(productSchema.safeParse({ ...base, stock: "-1" }).success).toBe(
+      false,
+    );
+    expect(productSchema.safeParse({ ...base, stock: "1.5" }).success).toBe(
+      false,
+    );
+    expect(productSchema.safeParse({ ...base, stock: "" }).success).toBe(false);
+  });
+
+  it("parsea stock solo como entero no negativo", () => {
+    expect(parseStock("0")).toBe(0);
+    expect(parseStock("25")).toBe(25);
+    expect(parseStock("-2")).toBeNull();
+    expect(parseStock("2.5")).toBeNull();
+    expect(parseStock("abc")).toBeNull();
   });
 });

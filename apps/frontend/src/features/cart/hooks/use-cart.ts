@@ -3,7 +3,15 @@ import { toast } from "sonner";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useAuth } from "@/features/auth/use-auth";
-import { addItem, createCart, getCart } from "../api";
+import { checkout } from "@/features/orders/api";
+import {
+  addItem,
+  clearCart,
+  createCart,
+  getCart,
+  removeItem,
+  updateItem,
+} from "../api";
 
 export function useCart() {
   const { status, user } = useAuth();
@@ -21,7 +29,13 @@ export function useAddToCart() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (productId: string) => {
+    mutationFn: async ({
+      productId,
+      quantity = 1,
+    }: {
+      productId: string;
+      quantity?: number;
+    }) => {
       try {
         await createCart();
       } catch (error) {
@@ -31,13 +45,86 @@ export function useAddToCart() {
         }
       }
 
-      await addItem(productId, 1);
+      return addItem(productId, quantity);
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
       toast.success("Producto agregado al carrito");
     },
     onError: (error) => {
+      toast.error(getErrorMessage(error));
+    },
+  });
+}
+
+export function useUpdateCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      productId,
+      quantity,
+    }: {
+      productId: string;
+      quantity: number;
+    }) => updateItem(productId, quantity),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
+    },
+    onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      toast.error(getErrorMessage(error));
+    },
+  });
+}
+
+export function useRemoveCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (productId: string) => removeItem(productId),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
+      toast.success("Producto eliminado del carrito");
+    },
+    onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      toast.error(getErrorMessage(error));
+    },
+  });
+}
+
+export function useClearCart() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: clearCart,
+    onSuccess: (cart) => {
+      queryClient.setQueryData(queryKeys.cart, cart);
+      toast.success("Carrito vaciado");
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error));
+    },
+  });
+}
+
+export function useCheckout() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: checkout,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["product"] });
+      toast.success("Pedido confirmado");
+    },
+    onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       toast.error(getErrorMessage(error));
     },
   });

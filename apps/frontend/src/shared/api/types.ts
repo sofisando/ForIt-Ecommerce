@@ -13,6 +13,7 @@ export interface Product {
   description: string;
   imageUrl: string;
   price: number;
+  stock: number;
   categoryId: string;
 }
 
@@ -33,6 +34,7 @@ export interface CartItem {
   name: string;
   imageUrl: string;
   price: number;
+  stock: number;
   quantity: number;
   subtotal: number;
 }
@@ -45,6 +47,37 @@ export interface Cart {
   items: CartItem[];
   createdAt: string;
   updatedAt: string;
+}
+
+export type OrderState =
+  | "PENDING"
+  | "ACCEPTED"
+  | "READY"
+  | "CANCELED"
+  | "DELIVERED";
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  imageUrl: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+}
+
+export interface Order {
+  id: string;
+  userId: string;
+  state: OrderState;
+  total: number;
+  date: string;
+  items: OrderItem[];
+}
+
+export interface OrderFilters {
+  page?: number;
+  limit?: number;
+  state?: OrderState;
 }
 
 export interface LoginResponse {

@@ -8,6 +8,8 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { RouteErrorPage } from "./pages/RouteErrorPage";
 import { AccountPage } from "@/features/account/pages/AccountPage";
 import { AdminCategoriesPage } from "@/features/admin/categories/pages/AdminCategoriesPage";
+import { AdminOrdersPage } from "@/features/orders/pages/AdminOrdersPage";
+import { MyOrdersPage } from "@/features/orders/pages/MyOrdersPage";
 import { AdminDashboardPage } from "@/features/admin/pages/AdminDashboardPage";
 import { AdminProductsPage } from "@/features/admin/products/pages/AdminProductsPage";
 import { ProductFormPage } from "@/features/admin/products/pages/ProductFormPage";
@@ -57,6 +59,14 @@ export const routes: RouteObject[] = [
               </RequireRole>
             ),
           },
+          {
+            path: "/mis-pedidos",
+            element: (
+              <RequireRole roles={["CLIENT"]} fallback="/admin">
+                <MyOrdersPage />
+              </RequireRole>
+            ),
+          },
         ],
       },
       {
@@ -72,6 +82,7 @@ export const routes: RouteObject[] = [
           { path: "productos/nuevo", element: <ProductFormPage /> },
           { path: "productos/:id/editar", element: <ProductFormPage /> },
           { path: "categorias", element: <AdminCategoriesPage /> },
+          { path: "pedidos", element: <AdminOrdersPage /> },
         ],
       },
       { path: "/sin-permiso", element: <ForbiddenPage /> },

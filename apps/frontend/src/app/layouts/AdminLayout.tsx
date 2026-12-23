@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,6 +21,7 @@ const navItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/productos", label: "Productos", icon: Package, end: false },
   { to: "/admin/categorias", label: "Categorías", icon: Tags, end: false },
+  { to: "/admin/pedidos", label: "Pedidos", icon: ClipboardList, end: false },
 ];
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {

@@ -220,6 +220,7 @@ export function AdminProductsPage() {
                 <TableRow>
                   <TableHeaderCell>Producto</TableHeaderCell>
                   <TableHeaderCell>Categoría</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Stock</TableHeaderCell>
                   <TableHeaderCell className="text-right">Precio</TableHeaderCell>
                   <TableHeaderCell className="w-px text-right">
                     Acciones
@@ -249,6 +250,15 @@ export function AdminProductsPage() {
                     </TableCell>
                     <TableCell className="text-ink-600">
                       {categoryNames.get(product.categoryId) ?? "—"}
+                    </TableCell>
+                    <TableCell
+                      className={
+                        product.stock > 0
+                          ? "text-right font-medium text-ink-700"
+                          : "text-right font-medium text-red-600"
+                      }
+                    >
+                      {product.stock}
                     </TableCell>
                     <TableCell className="text-right font-semibold text-ink-900">
                       {formatMoney(product.price)}
@@ -298,7 +308,8 @@ export function AdminProductsPage() {
                       {product.name}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {categoryNames.get(product.categoryId) ?? "Sin categoría"}
+                      {categoryNames.get(product.categoryId) ?? "Sin categoría"}{" "}
+                      · Stock: {product.stock}
                     </p>
                     <p className="mt-1 text-sm font-bold text-ink-950">
                       {formatMoney(product.price)}

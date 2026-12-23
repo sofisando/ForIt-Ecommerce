@@ -58,6 +58,9 @@ function setupFetch({ me, loginAs }: MockOptions) {
     }
     if (path.endsWith("/products")) return json(200, emptyPage());
     if (path.endsWith("/categories")) return json(200, emptyPage(100));
+    if (path.endsWith("/orders/myOrders") || path.endsWith("/orders")) {
+      return json(200, emptyPage());
+    }
 
     return json(404, { message: "Not found" });
   });
@@ -161,6 +164,48 @@ describe("rutas y control de acceso", () => {
       await screen.findByRole("heading", { name: /mi cuenta/i }),
     ).toBeInTheDocument();
     expect(screen.getByDisplayValue("Cliente Demo")).toBeInTheDocument();
+  });
+
+  it("CLIENT puede ver sus pedidos", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    renderAt("/mis-pedidos");
+
+    expect(
+      await screen.findByRole("heading", { name: /mis pedidos/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /todavía no tenés pedidos/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("ADMIN puede ver la lista de pedidos", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    renderAt("/admin/pedidos");
+
+    expect(
+      await screen.findByRole("heading", { name: /^pedidos$/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /todavía no hay pedidos/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("CLIENT en /admin/pedidos va a /sin-permiso", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    const router = renderAt("/admin/pedidos");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /no tenés permiso para entrar acá/i,
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sin-permiso");
   });
 
   it("un 500 en /users/me muestra error con reintento y no redirige", async () => {

@@ -30,13 +30,19 @@ import {
   useCreateProduct,
   useUpdateProduct,
 } from "../hooks/use-product-mutations";
-import { parsePrice, productSchema, type ProductFormValues } from "../schemas";
+import {
+  parsePrice,
+  parseStock,
+  productSchema,
+  type ProductFormValues,
+} from "../schemas";
 
 const PRODUCT_FIELDS = [
   "name",
   "description",
   "imageUrl",
   "price",
+  "stock",
   "categoryId",
 ] as const;
 
@@ -64,6 +70,7 @@ export function ProductFormPage() {
       description: "",
       imageUrl: "",
       price: "",
+      stock: "0",
       categoryId: "",
     },
   });
@@ -78,6 +85,7 @@ export function ProductFormPage() {
       description: product.description,
       imageUrl: product.imageUrl,
       price: String(product.price),
+      stock: String(product.stock),
       categoryId: product.categoryId,
     });
   }, [isEdit, productQuery.data, reset]);
@@ -132,11 +140,21 @@ export function ProductFormPage() {
       return;
     }
 
+    const stock = parseStock(values.stock);
+
+    if (stock === null) {
+      setError("stock", {
+        message: "Ingresá un número entero mayor o igual a 0",
+      });
+      return;
+    }
+
     const input: ProductInput = {
       name: values.name.trim(),
       description: values.description.trim(),
       imageUrl: values.imageUrl.trim(),
       price,
+      stock,
       categoryId: values.categoryId,
     };
 
@@ -228,12 +246,12 @@ export function ProductFormPage() {
               />
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field
                 label="Precio"
                 htmlFor="product-price"
                 error={errors.price?.message}
-                hint="Mayor a 0, hasta 2 decimales. Usá punto o coma."
+                hint="Mayor a 0, hasta 2 decimales."
                 required
               >
                 <Input
@@ -242,6 +260,24 @@ export function ProductFormPage() {
                   inputMode="decimal"
                   placeholder="1299.99"
                   {...register("price")}
+                />
+              </Field>
+
+              <Field
+                label="Stock"
+                htmlFor="product-stock"
+                error={errors.stock?.message}
+                hint="Unidades disponibles."
+                required
+              >
+                <Input
+                  id="product-stock"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  placeholder="0"
+                  {...register("stock")}
                 />
               </Field>
 

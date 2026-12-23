@@ -108,6 +108,15 @@ export function ProductDetailPage() {
           <p className="mt-4 text-3xl font-bold text-ink-950">
             {formatMoney(product.price)}
           </p>
+          {product.stock > 0 ? (
+            <p className="mt-1 text-sm text-ink-500">
+              Stock disponible: {product.stock}
+            </p>
+          ) : (
+            <Badge variant="danger" className="mt-2 w-fit">
+              Sin stock
+            </Badge>
+          )}
 
           <div className="mt-6 border-t border-line pt-6">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-400">
@@ -136,7 +145,7 @@ export function ProductDetailPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <AddToCartButton productId={product.id} />
+                <AddToCartButton productId={product.id} stock={product.stock} />
                 <p className="text-xs text-ink-500">
                   El carrito queda guardado en tu cuenta.
                 </p>

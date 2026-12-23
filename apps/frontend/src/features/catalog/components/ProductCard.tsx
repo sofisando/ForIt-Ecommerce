@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatMoney } from "@/shared/lib/format";
 import type { Product } from "@/shared/api/types";
+import { Badge } from "@/shared/ui/badge";
 import { ProductImage } from "./ProductImage";
 
 interface ProductCardProps {
@@ -30,6 +31,11 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink-900">
           {product.name}
         </h3>
+        {product.stock <= 0 && (
+          <Badge variant="danger" className="mt-1 w-fit">
+            Sin stock
+          </Badge>
+        )}
         <p className="mt-auto pt-2 text-base font-bold text-ink-950">
           {formatMoney(product.price)}
         </p>

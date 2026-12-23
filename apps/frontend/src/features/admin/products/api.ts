@@ -6,6 +6,7 @@ export interface ProductInput {
   description: string;
   imageUrl: string;
   price: number;
+  stock: number;
   categoryId: string;
 }
 

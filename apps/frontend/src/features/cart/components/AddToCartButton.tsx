@@ -5,7 +5,17 @@ import { Button } from "@/shared/ui/button";
 import { Spinner } from "@/shared/ui/spinner";
 import { useAddToCart } from "../hooks/use-cart";
 
-export function AddToCartButton({ productId }: { productId: string }) {
+interface AddToCartButtonProps {
+  productId: string;
+  stock?: number;
+  quantity?: number;
+}
+
+export function AddToCartButton({
+  productId,
+  stock,
+  quantity = 1,
+}: AddToCartButtonProps) {
   const { status, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,11 +50,20 @@ export function AddToCartButton({ productId }: { productId: string }) {
     );
   }
 
+  if (stock !== undefined && stock <= 0) {
+    return (
+      <Button size="lg" disabled>
+        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+        Sin stock
+      </Button>
+    );
+  }
+
   return (
     <Button
       size="lg"
       disabled={addToCart.isPending}
-      onClick={() => addToCart.mutate(productId)}
+      onClick={() => addToCart.mutate({ productId, quantity })}
     >
       <ShoppingBag className="h-4 w-4" aria-hidden="true" />
       {addToCart.isPending ? "Agregando..." : "Agregar al carrito"}

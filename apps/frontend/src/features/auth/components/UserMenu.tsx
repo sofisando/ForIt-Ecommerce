@@ -1,4 +1,4 @@
-import { LogOut, Shield, User as UserIcon } from "lucide-react";
+import { ClipboardList, LogOut, Shield, User as UserIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { initials } from "@/shared/lib/format";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
@@ -51,13 +51,29 @@ export function UserMenu() {
             Mi cuenta
           </Link>
         </DropdownMenuItem>
-        {user.role === "ADMIN" && (
+        {user.role === "CLIENT" && (
           <DropdownMenuItem asChild>
-            <Link to="/admin">
-              <Shield className="h-4 w-4" aria-hidden="true" />
-              Panel admin
+            <Link to="/mis-pedidos">
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              Mis pedidos
             </Link>
           </DropdownMenuItem>
+        )}
+        {user.role === "ADMIN" && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/admin">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+                Panel admin
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/admin/pedidos">
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                Pedidos
+              </Link>
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem

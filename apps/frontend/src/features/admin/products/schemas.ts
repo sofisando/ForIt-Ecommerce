@@ -12,6 +12,16 @@ export function parsePrice(value: string): number | null {
   return parsed;
 }
 
+export function parseStock(value: string): number | null {
+  const normalized = value.trim();
+
+  if (!/^\d+$/.test(normalized)) return null;
+
+  const parsed = Number(normalized);
+
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 function hasMaxTwoDecimals(value: number): boolean {
   const cents = value * 100;
   return Math.abs(cents - Math.round(cents)) < 1e-6;
@@ -58,6 +68,14 @@ export const productSchema = z.object({
       const parsed = parsePrice(value);
       return parsed === null || hasMaxTwoDecimals(parsed);
     }, "El precio admite hasta 2 decimales"),
+  stock: z
+    .string()
+    .trim()
+    .min(1, "Ingresá el stock disponible")
+    .refine(
+      (value) => parseStock(value) !== null,
+      "Ingresá un número entero mayor o igual a 0",
+    ),
   categoryId: z.string().min(1, "Elegí una categoría"),
 });
 
