@@ -34,7 +34,7 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 ### Entorno de desarrollo local (decisión 2026-12-19)
 - El desarrollo diario usa **PostgreSQL local** (`localhost:5432`, base `for_it`, usuario `sofi`; PostgreSQL 14.25) y backend/frontend locales. No hace falta Docker para iterar código.
 - Docker (PostgreSQL 17 + roles `forit_app`/`forit_migrator`/`forit_admin` + imágenes) queda reservado para pruebas de integración/producción; los roles `forit_*` no existen en la base local. El volumen Docker `forit_ecomerce_postgres_data` y la base `forit_db` son independientes de la base local.
-- El seed ya se ejecutó en la base local (`admin@forit.local` / `cliente@forit.local`); no borra los datos previos. `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD` quedaron en `.dev.env` (no versionado).
+- El seed ya se ejecutó en la base local con los usuarios viejos `admin@forit.local` / `cliente@forit.local`; no borra los datos previos. Desde 2026-12-23 el seed usa `admin@tienda.local` / `cliente@tienda.local` y productos genéricos: hay que reejecutarlo para actualizar la base local (las contraseñas siguen en `.dev.env`, no versionado).
 - Motivo de la diferencia Docker vs local: la imagen del backend congela el código compilado y requiere rebuild; PostgreSQL escribe datos/esquema en el volumen en caliente. La imagen de PostgreSQL no se reconstruye por datos ni migraciones.
 - Docker se retoma cuando se quiera validar PostgreSQL 17, permisos por rol o el armado de imágenes antes de desplegar.
 
@@ -51,6 +51,14 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 - **Tests agregados (25 tests en 5 archivos):** `routing.test.ts` (matriz de acceso y `from` seguro), `client.test.ts` (401/403, skipAuthRedirect, errores por campo, 204), `routes.test.tsx` (redirects por rol, login ADMIN → /admin, error 500 sin logout, 404), `schemas.test.ts` de auth y producto.
 - **Verificación (2026-12-20):** `npm run build` OK (tsc + Vite); `npm run test` → 25 tests pasaron (5 archivos); `npm run lint` OK. Prueba manual en navegador contra backend local/seed pendiente (no ejecutada por protocolo de temperatura). Detalle en `docs/CURRENT_TASK.md`.
 - Detalle operativo y estado vigente en `docs/CURRENT_TASK.md`.
+
+### Frontend plantilla genérica y polish (Implementado, 2026-12-23)
+- **Sin marca ForIt/curso:** la UI usa `STORE_NAME` configurable por `VITE_STORE_NAME` (default `Mi Tienda`) en `src/shared/config/store.ts`; logo (bolsa genérica), favicon, `index.html`, hero, auth, footer y placeholders de formularios quedaron genéricos, sin copy de tecnología fija ni “ForIt”. El seed de backend también dejó de usar “ForIt” en productos/admin y usa emails demo `admin@tienda.local` / `cliente@tienda.local` (los datos ya cargados en local requieren reejecutar el seed).
+- **Navbar estilo marketplace:** header con buscador que navega a `/?q=...#catalogo`, dropdown de categorías con Radix DropdownMenu alimentado por `GET /categories`, links Ofertas/Cupones y menú móvil. En desktop la navegación va en una segunda fila.
+- **Ofertas y Cupones:** rutas públicas `/ofertas` y `/cupones` con páginas “Próximamente” (`features/marketing/pages/ComingSoonPage.tsx`). No llaman a la API ni simulan funcionalidad; se conectarán cuando exista Fase 3 (descuentos/cupones en backend).
+- **Home por categorías:** `CatalogPage` muestra secciones `CategoryProductsSection` con hasta 4 productos por categoría (`GET /products?categoryId=...&limit=4`) cuando no hay filtros/búsqueda activos; “Ver todo” lleva a `/?cat=<id>#catalogo`. Se apoya en el mismo `useProducts`/TanStack Query y no agrega endpoints.
+- **Login/registro animado:** `AuthLayout` conserva una tarjeta dividida en desktop con panel de marca que se desliza (`translate-x`/`left`, 700 ms) según la ruta activa (`/login` o `/registro`), con CTA para cambiar de modo preservando `?from=`. Los formularios siguen siendo rutas independientes con react-hook-form/zod y fade al cambiar. En móvil se oculta el panel y queda el formulario con link para volver.
+- **Verificación:** lint OK, 26 tests frontend OK (se agregó test de placeholders), build `tsc + vite` OK. Prueba manual en navegador pendiente.
 
 ### Backend detectado en la adaptación del frontend (detalle por punto)
 

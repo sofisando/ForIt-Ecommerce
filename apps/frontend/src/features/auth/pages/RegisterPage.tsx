@@ -113,7 +113,7 @@ export function RegisterPage() {
         from && canAccess(loggedUser.role, from)
           ? from
           : homeForRole(loggedUser.role);
-      toast.success("Cuenta creada. ¡Bienvenido a ForIt!");
+      toast.success("Cuenta creada. ¡Te damos la bienvenida!");
       navigate(destination, { replace: true });
     } catch {
       toast.success("Cuenta creada. Ingresá con tu email y contraseña.");

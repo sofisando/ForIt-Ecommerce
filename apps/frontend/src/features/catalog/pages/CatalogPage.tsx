@@ -1,16 +1,18 @@
-import { Package, PackageSearch, Sparkles } from "lucide-react";
+import { PackageSearch, Sparkles, Store } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/use-auth";
 import { getErrorMessage } from "@/shared/api/client";
 import type { ProductFilters } from "@/shared/api/types";
+import { STORE_NAME } from "@/shared/config/store";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorState } from "@/shared/ui/error-state";
 import { Pagination } from "@/shared/ui/pagination";
 import { CatalogFilters } from "../components/CatalogFilters";
+import { CategoryProductsSection } from "../components/CategoryProductsSection";
 import { ProductCard } from "../components/ProductCard";
 import { ProductGridSkeleton } from "../components/ProductGridSkeleton";
 import { useCategories, useProducts } from "../hooks/use-products";
@@ -155,14 +157,14 @@ export function CatalogPage() {
             <div className="animate-slide-up space-y-5">
               <Badge variant="brand">
                 <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Catálogo ForIt
+                Catálogo online
               </Badge>
               <h1 className="max-w-xl text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink-950 sm:text-5xl">
-                Tecnología para tu día a día, sin vueltas.
+                Encontrá lo que buscás, sin vueltas.
               </h1>
               <p className="max-w-lg text-base leading-relaxed text-ink-600 sm:text-lg">
-                Notebooks, celulares, audio y accesorios. Buscá lo que necesitás
-                y armá tu carrito en pocos pasos.
+                Explorá todas las categorías, compará opciones y armá tu
+                carrito en pocos pasos.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button asChild size="lg">
@@ -187,11 +189,11 @@ export function CatalogPage() {
                   <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-brand-400/30 blur-2xl" />
                   <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-amber-300/20 blur-2xl" />
                   <div className="relative flex min-h-72 flex-col justify-between">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-4">
                       <span className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-200">
-                        ForIt
+                        {STORE_NAME}
                       </span>
-                      <Package className="h-5 w-5 text-brand-200" />
+                      <Store className="h-5 w-5 text-brand-200" />
                     </div>
                     <div className="space-y-2">
                       <p className="text-3xl font-black leading-tight tracking-tight">
@@ -209,9 +211,32 @@ export function CatalogPage() {
         </div>
       </section>
 
+      {!hasActiveFilters && categories.length > 0 && (
+        <section
+          aria-labelledby="explorar-categorias"
+          className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-12 lg:px-8"
+        >
+          <div>
+            <h2
+              id="explorar-categorias"
+              className="text-2xl font-bold tracking-tight text-ink-950"
+            >
+              Explorá por categoría
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              Secciones con productos agrupados por tipo.
+            </p>
+          </div>
+
+          {categories.map((category) => (
+            <CategoryProductsSection key={category.id} category={category} />
+          ))}
+        </section>
+      )}
+
       <section
         id="catalogo"
-        className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12 lg:px-8"
+        className="mx-auto w-full max-w-6xl scroll-mt-28 px-4 py-10 sm:px-6 sm:py-12 lg:scroll-mt-32 lg:px-8"
       >
         <div className="space-y-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

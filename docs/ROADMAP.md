@@ -56,7 +56,7 @@ Objetivo: que la API tenga un contrato limpio y consistente antes de que el fron
 
 ### Fase 1 — Frontend base (cascarón nuevo)
 
-> Estado (2026-12-20): **implementado en código** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`). Build + lint + tests OK. Falta prueba manual en navegador contra backend local/seed (no ejecutada por protocolo de temperatura) y push de la rama `add_frontend` (commits locales ya hechos). Ver `docs/CURRENT_TASK.md`.
+> Estado (2026-12-23): **implementado en código** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`) + polish como plantilla genérica: marca configurable `VITE_STORE_NAME` (default `Mi Tienda`), navbar con buscador/dropdown de categorías, placeholders `/ofertas` y `/cupones`, home con secciones por categoría y panel animado en login/registro. Lint + 26 tests + build OK. Falta prueba manual en navegador contra backend local/seed y push de la rama `add_frontend`. Ver `docs/CURRENT_TASK.md`.
 
 Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 
@@ -87,6 +87,8 @@ Frontend:
 
 ### Fase 3 — Descuentos
 
+> Nota frontend (2026-12-23): `/ofertas` y `/cupones` existen como placeholders “Próximamente”; conectar recién cuando backend tenga reglas de descuentos/cupones (no simular funcionalidad en UI).
+
 - [ ] **3.1 Reglas de negocio**: alcance (producto/categoría/global), tipo (%/monto fijo), vigencia, acumulación.
 - [ ] **3.2 CRUD admin + aplicación en carrito/checkout + snapshot en el pedido.**
 - [ ] **3.3 Front**: administración y precios finales.
@@ -110,6 +112,7 @@ Frontend:
 
 - **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` legacy quedó archivado en `legacy/frontend-legacy/` (ignorado por git) como referencia local.
 - **Frontend nuevo (2026-12-20):** reescritura desde cero con React 19 + TS strict + Vite 6 + Router 7 + TanStack Query 5 + react-hook-form + zod 4 + Tailwind 4 con tokens propios + Radix + sonner + lucide-react; tests con Vitest + Testing Library. Rutas en minúscula con layouts anidados; carrito server-side; filtros en URL; sin Redux ni contextos de carrito/filtros; sin TinyMCE ni HTML crudo.
+- **Plantilla genérica (2026-12-23):** la tienda no usa marca ForIt fija: `VITE_STORE_NAME` con default `Mi Tienda`; seed y copys genéricos. Home con secciones por categoría, dropdown de categorías en navbar, `/ofertas` y `/cupones` como placeholders hasta que backend implemente descuentos. Login/registro conservan animación de panel deslizante por ruta.
 - **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
 - **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
 - **Validación (2026-12-19):** zod en la capa de presentación; dependencia aprobada por el usuario.

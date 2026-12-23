@@ -17,6 +17,10 @@ import { RegisterPage } from "@/features/auth/pages/RegisterPage";
 import { CartPage } from "@/features/cart/pages/CartPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { ProductDetailPage } from "@/features/catalog/pages/ProductDetailPage";
+import {
+  CouponsPage,
+  OffersPage,
+} from "@/features/marketing/pages/ComingSoonPage";
 
 export const routes: RouteObject[] = [
   {
@@ -35,6 +39,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: "/", element: <CatalogPage /> },
           { path: "/productos/:id", element: <ProductDetailPage /> },
+          { path: "/ofertas", element: <OffersPage /> },
+          { path: "/cupones", element: <CouponsPage /> },
           {
             path: "/carrito",
             element: (

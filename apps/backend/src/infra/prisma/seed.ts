@@ -8,8 +8,8 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is required to run the seed");
 }
 
-const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@forit.local";
-const clientEmail = process.env.SEED_CLIENT_EMAIL ?? "cliente@forit.local";
+const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@tienda.local";
+const clientEmail = process.env.SEED_CLIENT_EMAIL ?? "cliente@tienda.local";
 const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 const clientPassword = process.env.SEED_CLIENT_PASSWORD;
 
@@ -28,7 +28,7 @@ const categoryNames = ["Notebooks", "Celulares", "Audio", "Accesorios"];
 const products = [
   {
     id: "10000000-0000-4000-8000-000000000001",
-    name: "Notebook ForIt Air 14",
+    name: "Notebook Air 14",
     description: "Notebook liviana con 16 GB de RAM y SSD de 512 GB.",
     imageUrl: "https://placehold.co/600x600?text=Notebook+Air+14",
     price: "1299.99",
@@ -36,7 +36,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000002",
-    name: "Notebook ForIt Pro 16",
+    name: "Notebook Pro 16",
     description: "Pantalla 16 pulgadas, 32 GB de RAM y SSD de 1 TB.",
     imageUrl: "https://placehold.co/600x600?text=Notebook+Pro+16",
     price: "1899.99",
@@ -44,7 +44,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000003",
-    name: "Celular ForIt One",
+    name: "Celular One 5G",
     description: "Smartphone 5G con 128 GB de almacenamiento y cámara triple.",
     imageUrl: "https://placehold.co/600x600?text=Celular+One",
     price: "699.99",
@@ -52,7 +52,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000004",
-    name: "Celular ForIt Mini",
+    name: "Celular Mini",
     description: "Smartphone compacto con 128 GB y batería de larga duración.",
     imageUrl: "https://placehold.co/600x600?text=Celular+Mini",
     price: "499.99",
@@ -60,7 +60,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000005",
-    name: "Auriculares ForIt Studio",
+    name: "Auriculares Studio",
     description: "Auriculares over-ear con cancelación de ruido activa.",
     imageUrl: "https://placehold.co/600x600?text=Auriculares+Studio",
     price: "199.99",
@@ -68,7 +68,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000006",
-    name: "Parlante Bluetooth ForIt Go",
+    name: "Parlante Bluetooth Go",
     description: "Parlante portátil resistente al agua con 12 horas de batería.",
     imageUrl: "https://placehold.co/600x600?text=Parlante+Go",
     price: "89.99",
@@ -76,7 +76,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000007",
-    name: "Teclado mecánico ForIt Key 75",
+    name: "Teclado mecánico Key 75",
     description: "Teclado mecánico compacto con switches táctiles.",
     imageUrl: "https://placehold.co/600x600?text=Teclado+Key+75",
     price: "119.99",
@@ -84,7 +84,7 @@ const products = [
   },
   {
     id: "10000000-0000-4000-8000-000000000008",
-    name: "Mouse inalámbrico ForIt Glide",
+    name: "Mouse inalámbrico Glide",
     description: "Mouse ergonómico inalámbrico con sensor de 4000 DPI.",
     imageUrl: "https://placehold.co/600x600?text=Mouse+Glide",
     price: "49.99",
@@ -103,13 +103,13 @@ async function seed() {
   await db.user.upsert({
     where: { email: adminEmail },
     update: {
-      name: "Admin ForIt",
+      name: "Administrador",
       DNI: "12345678",
       passwordHash: adminPasswordHash,
       role: UserRole.ADMIN,
     },
     create: {
-      name: "Admin ForIt",
+      name: "Administrador",
       DNI: "12345678",
       email: adminEmail,
       passwordHash: adminPasswordHash,

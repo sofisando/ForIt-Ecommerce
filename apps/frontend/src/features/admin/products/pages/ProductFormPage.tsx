@@ -223,7 +223,7 @@ export function ProductFormPage() {
                 id="product-name"
                 type="text"
                 maxLength={120}
-                placeholder="Ej.: Notebook ForIt Air 14"
+                placeholder="Ej.: Producto destacado"
                 {...register("name")}
               />
             </Field>

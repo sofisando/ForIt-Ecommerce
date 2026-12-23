@@ -7,14 +7,14 @@ import { routes } from "./routes";
 const CLIENT = {
   id: "u-client",
   name: "Cliente Demo",
-  email: "cliente@forit.local",
+  email: "cliente@tienda.local",
   role: "CLIENT" as const,
 };
 
 const ADMIN = {
   id: "u-admin",
   name: "Admin Demo",
-  email: "admin@forit.local",
+  email: "admin@tienda.local",
   role: "ADMIN" as const,
 };
 
@@ -186,7 +186,7 @@ describe("rutas y control de acceso", () => {
 
     const email = await screen.findByRole("textbox", { name: /email/i });
     fireEvent.change(email, {
-      target: { value: "admin@forit.local" },
+      target: { value: "admin@tienda.local" },
     });
     fireEvent.change(screen.getByLabelText(/contraseña/i), {
       target: { value: "secreta123" },
@@ -201,6 +201,22 @@ describe("rutas y control de acceso", () => {
       await screen.findByRole("heading", {
         name: /panel de administración/i,
       }),
+    ).toBeInTheDocument();
+  });
+
+  it("Ofertas y Cupones muestran sus páginas de próximamente", async () => {
+    fetchMock.mockImplementation(setupFetch({ me: { status: 401 } }));
+    const router = renderAt("/ofertas");
+
+    expect(
+      await screen.findByRole("heading", { name: /^ofertas$/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/próximamente/i)).toBeInTheDocument();
+
+    await router.navigate("/cupones");
+
+    expect(
+      await screen.findByRole("heading", { name: /^cupones$/i }),
     ).toBeInTheDocument();
   });
 

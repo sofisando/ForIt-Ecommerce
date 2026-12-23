@@ -69,7 +69,7 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 ```json
 {
   "id": "uuid",
-  "name": "Notebook ForIt Air 14",
+  "name": "Notebook Air 14",
   "description": "Notebook liviana con 16 GB de RAM",
   "imageUrl": "https://placehold.co/600x600",
   "price": 1299.99,
@@ -88,8 +88,8 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 ```json
 {
   "id": "uuid",
-  "name": "Admin ForIt",
-  "email": "admin@forit.local",
+  "name": "Administrador",
+  "email": "admin@tienda.local",
   "role": "ADMIN"
 }
 ```
@@ -119,7 +119,7 @@ Nunca incluye `passwordHash` ni `DNI`.
   "items": [
     {
       "productId": "uuid",
-      "name": "Mouse inalámbrico ForIt Glide",
+      "name": "Mouse inalámbrico Glide",
       "imageUrl": "https://placehold.co/600x600",
       "price": 49.99,
       "quantity": 2,
@@ -217,8 +217,8 @@ Validaciones destacadas:
 ## Seed de datos demo
 
 El seed es idempotente y crea/actualiza:
-- Usuario admin: email `SEED_ADMIN_EMAIL` (default `admin@forit.local`), rol `ADMIN`.
-- Usuario cliente: email `SEED_CLIENT_EMAIL` (default `cliente@forit.local`), rol `CLIENT`.
+- Usuario admin: email `SEED_ADMIN_EMAIL` (default `admin@tienda.local`), rol `ADMIN`.
+- Usuario cliente: email `SEED_CLIENT_EMAIL` (default `cliente@tienda.local`), rol `CLIENT`.
 - 4 categorías: Notebooks, Celulares, Audio, Accesorios.
 - 8 productos de demo con IDs fijos (se actualizan si ya existen).
 
@@ -228,8 +228,8 @@ Variables requeridas en `.dev.env` (no commitear credenciales):
 SEED_ADMIN_PASSWORD=...
 SEED_CLIENT_PASSWORD=...
 # opcionales:
-SEED_ADMIN_EMAIL=admin@forit.local
-SEED_CLIENT_EMAIL=cliente@forit.local
+SEED_ADMIN_EMAIL=admin@tienda.local
+SEED_CLIENT_EMAIL=cliente@tienda.local
 ```
 
 Comandos:

@@ -133,7 +133,7 @@ export function CategoryFormDialog({
               type="text"
               autoFocus
               maxLength={100}
-              placeholder="Ej.: Notebooks"
+              placeholder="Ej.: Hogar"
               {...register("name")}
             />
           </Field>
