@@ -53,6 +53,7 @@ export class CartRepositoryPrisma implements CartRepository {
       create: {
         id: cart.id,
         userId: cart.userId,
+        couponCode: cart.couponCode,
         items: {
           create: cart.items.map((item) => ({
             id: item.id,
@@ -62,6 +63,7 @@ export class CartRepositoryPrisma implements CartRepository {
         },
       },
       update: {
+        couponCode: cart.couponCode,
         items: {
           //borra todo y vuelve a llenar con los que trae el carrito, esto se puede cambiar despues pero mientras que quede así
           deleteMany: {},

@@ -5,6 +5,7 @@ import categoryRoutes from "./presentation/routes/category.routes.js";
 import userRoutes from "./presentation/routes/user.routes.js";
 import cartRoutes from "./presentation/routes/cart.routes.js"
 import orderRoutes from "./presentation/routes/order.routes.js"
+import discountRoutes from "./presentation/routes/discount.routes.js"
 import { errorHandler } from "./presentation/controllers/middleware/index.js";
 
 const app = express();
@@ -19,6 +20,7 @@ app.use("/categories", categoryRoutes);
 app.use("/users", userRoutes);
 app.use('/carts', cartRoutes)
 app.use('/orders', orderRoutes)
+app.use('/discounts', discountRoutes)
 
 app.use((_req, res) => {
   res.status(404).json({ message: "Route not found" });

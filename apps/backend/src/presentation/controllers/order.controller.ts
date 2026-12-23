@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {
   cartRepository,
+  discountRepository,
   orderRepository,
   productRepository,
 } from "@infra/container/repositories.js";
@@ -28,7 +29,12 @@ export const checkoutController = async (req: Request, res: Response) => {
   }
 
   const order = await checkout(
-    { cartRepository, productRepository, orderRepository },
+    {
+      cartRepository,
+      productRepository,
+      orderRepository,
+      discountRepository,
+    },
     { actor },
   );
 

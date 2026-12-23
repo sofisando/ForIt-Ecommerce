@@ -23,3 +23,8 @@ export class InsufficientStockError extends Error {
 //order
 export class OrderNotFoundError extends Error {}
 export class InvalidOrderStateError extends Error {}
+//discount
+export class DiscountNotFoundError extends Error {}
+export class DiscountAlreadyExistsError extends Error {}
+export class InvalidDiscountError extends Error {}
+export class InvalidCouponError extends Error {}

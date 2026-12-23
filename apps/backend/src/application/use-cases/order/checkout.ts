@@ -1,13 +1,16 @@
 import {
   CartEmptyError,
   InsufficientStockError,
+  InvalidCouponError,
   Order,
   OrderState,
   ProductNotFoundError,
   UnauthorizedError,
   UserRole,
+  priceCartWithDiscounts,
   type AuthenticatedUser,
   type CartRepository,
+  type DiscountRepository,
   type OrderRepository,
   type ProductInOrder,
   type ProductRepository,
@@ -17,18 +20,20 @@ interface CheckoutDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   orderRepository: OrderRepository;
+  discountRepository: DiscountRepository;
 }
 
 interface CheckoutPayload {
   actor: AuthenticatedUser;
 }
 
-function roundMoney(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 export async function checkout(
-  { cartRepository, productRepository, orderRepository }: CheckoutDeps,
+  {
+    cartRepository,
+    productRepository,
+    orderRepository,
+    discountRepository,
+  }: CheckoutDeps,
   { actor }: CheckoutPayload,
 ): Promise<Order> {
   if (actor.role !== UserRole.CLIENT) {
@@ -46,10 +51,7 @@ export async function checkout(
   );
   const productsMap = new Map(products.map((product) => [product.id, product]));
 
-  const orderProducts: ProductInOrder[] = [];
-  let total = 0;
-
-  for (const item of cart.items) {
+  const discountItems = cart.items.map((item) => {
     const product = productsMap.get(item.productId);
 
     if (!product) {
@@ -60,28 +62,80 @@ export async function checkout(
       throw new InsufficientStockError(item.productId);
     }
 
-    const price = product.price.toNumber();
-    const subtotal = roundMoney(price * item.quantity);
-    total += subtotal;
+    return {
+      productId: product.id,
+      categoryId: product.categoryId,
+      quantity: item.quantity,
+      unitPrice: product.price.toNumber(),
+    };
+  });
 
-    orderProducts.push({
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+  const coupon = cart.couponCode
+    ? await discountRepository.findByCode(cart.couponCode)
+    : null;
+
+  if (
+    cart.couponCode &&
+    (!coupon || coupon.code === null || !coupon.isValidAt(now))
+  ) {
+    throw new InvalidCouponError();
+  }
+
+  const pricing = priceCartWithDiscounts({
+    items: discountItems,
+    discounts,
+    coupon,
+    now,
+  });
+
+  if (cart.couponCode && !pricing.coupon) {
+    throw new InvalidCouponError();
+  }
+
+  const orderProducts: ProductInOrder[] = pricing.items.map((item) => {
+    const product = productsMap.get(item.productId);
+
+    if (!product) {
+      throw new ProductNotFoundError(item.productId);
+    }
+
+    return {
       productId: product.id,
       name: product.name,
       imageUrl: product.imageUrl,
-      price,
+      price: item.finalUnitPrice,
+      originalPrice: item.originalUnitPrice,
       quantity: item.quantity,
-      subtotal,
-    });
-  }
+      subtotal: item.subtotal,
+      ...(item.discountApplied
+        ? { discountApplied: item.discountApplied }
+        : {}),
+    };
+  });
 
   const order = new Order({
     id: crypto.randomUUID(),
     userId: actor.userId,
     products: orderProducts,
     branchId: null,
-    total: roundMoney(total),
+    subtotal: pricing.subtotal,
+    offerDiscount: pricing.offerDiscount,
+    couponDiscount: pricing.couponDiscount,
+    couponCode: pricing.coupon?.code ?? null,
+    coupon: pricing.coupon
+      ? {
+          code: pricing.coupon.code,
+          name: pricing.coupon.name,
+          type: pricing.coupon.type,
+          value: pricing.coupon.value,
+          amount: pricing.coupon.discountAmount,
+        }
+      : null,
+    total: pricing.total,
     state: OrderState.PENDING,
-    date: new Date(),
+    date: now,
   });
 
   return orderRepository.createFromCart({ order, cartId: cart.id });

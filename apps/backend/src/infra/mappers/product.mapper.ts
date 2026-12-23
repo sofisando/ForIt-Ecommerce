@@ -1,4 +1,4 @@
-import { Product } from "@forit/domain";
+import { Product, type BestOfferResult } from "@forit/domain";
 import { ProductResponseDTO } from "@app/DTOs/index.js";
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
 import { Product as PrismaProduct } from "@infra/generated/prisma/client.js";
@@ -29,13 +29,27 @@ export class ProductMapper {
     };
   }
 
-  static toResponseDTO(product: Product): ProductResponseDTO {
+  static toResponseDTO(
+    product: Product,
+    bestOffer?: BestOfferResult | null,
+  ): ProductResponseDTO {
+    const price = product.price.toNumber();
+
     return {
       id: product.id,
       name: product.name,
       description: product.description,
       imageUrl: product.imageUrl,
-      price: product.price.toNumber(),
+      price,
+      finalPrice: bestOffer ? bestOffer.finalUnitPrice : price,
+      discount: bestOffer
+        ? {
+            id: bestOffer.discount.id,
+            name: bestOffer.discount.name,
+            type: bestOffer.discount.type,
+            value: bestOffer.discount.value,
+          }
+        : null,
       stock: product.stock,
       categoryId: product.categoryId,
     };

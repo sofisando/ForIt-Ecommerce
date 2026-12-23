@@ -1,7 +1,7 @@
-// import { Discount } from "../entities/discount.js";
-// import type { Service } from "../utils/types/repository.js";
+import type { Discount } from "../entities/discount.js";
+import type { Repository } from "../utils/index.js";
 
-// export interface DiscountService extends Service<Discount> {
-//     getActiveDiscounts: () => Promise<Discount[]>;
-//     findByName: (name: string) => Promise<Discount | undefined>;
-// }
+export interface DiscountRepository extends Repository<Discount> {
+  findByCode: (code: string) => Promise<Discount | null>;
+  getActiveAt: (date: Date) => Promise<Discount[]>;
+}

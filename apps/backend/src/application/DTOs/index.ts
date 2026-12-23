@@ -11,3 +11,4 @@ export * from './category.dto.js';
 export * from './user.dto.js';
 export * from './cart.dto.js'
 export * from './order.dto.js'
+export * from './discount.dto.js'

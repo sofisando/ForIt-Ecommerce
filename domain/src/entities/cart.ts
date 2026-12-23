@@ -2,14 +2,18 @@ import { Entity } from "../utils/types/entity";
 import { CartItem } from "./cartItem";
 
 export class Cart extends Entity {
+  private _couponCode: string | null;
+
   constructor(
     id: string,
     private _userId: string,
     private _items: CartItem[],
     private _createdAt: Date,
     private _updatedAt: Date,
+    couponCode: string | null = null,
   ) {
     super(id);
+    this._couponCode = couponCode ? couponCode.trim().toUpperCase() : null;
   }
 
   get userId(): string {
@@ -26,6 +30,24 @@ export class Cart extends Entity {
 
   get updatedAt(): Date {
     return this._updatedAt;
+  }
+
+  get couponCode(): string | null {
+    return this._couponCode;
+  }
+
+  applyCoupon(code: string): void {
+    const normalized = code.trim().toUpperCase();
+
+    if (!normalized) {
+      throw new Error("Coupon code is required");
+    }
+
+    this._couponCode = normalized;
+  }
+
+  removeCoupon(): void {
+    this._couponCode = null;
   }
 
   addItem(item: CartItem): void {

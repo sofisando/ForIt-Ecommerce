@@ -5,3 +5,4 @@ export * from './getCartByUserId.js';
 export * from './updateCartItemQuantity.js';
 export * from './removeCartItem.js';
 export * from './clearCart.js';
+export * from './applyCoupon.js';

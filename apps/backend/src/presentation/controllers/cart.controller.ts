@@ -1,20 +1,24 @@
 import { Request, Response } from "express";
 import {
   cartRepository,
+  discountRepository,
   productRepository,
 } from "@infra/container/repositories.js";
 import { CartMapper } from "@infra/mappers/cart.mapper.js";
 import {
   addItemToCart,
+  applyCoupon,
   clearCart,
   createCart,
   getCartByUserId,
   getCarts,
   removeCartItem,
+  removeCouponFromCart,
   updateCartItemQuantity,
 } from "@app/use-cases/index.js";
 import {
   addItemToCartSchema,
+  applyCouponSchema,
   getCartsQuerySchema,
   removeCartItemParamSchema,
   updateCartItemSchema,
@@ -55,7 +59,10 @@ export const getCartByUserIdController = async (req: Request, res: Response) => 
     });
   }
 
-  const cart = await getCartByUserId({ cartRepository, productRepository }, { actor });
+  const cart = await getCartByUserId(
+    { cartRepository, productRepository, discountRepository },
+    { actor },
+  );
   res.status(200).json(cart);
 };
 
@@ -90,7 +97,7 @@ export const addItemToCartController = async (req: Request, res: Response) => {
   const dto = addItemToCartSchema.parse(req.body);
 
   const cart = await addItemToCart(
-    { cartRepository, productRepository },
+    { cartRepository, productRepository, discountRepository },
     { actor, dto },
   );
 
@@ -109,7 +116,7 @@ export const updateCartItemController = async (req: Request, res: Response) => {
   const dto = updateCartItemSchema.parse(req.body);
 
   const cart = await updateCartItemQuantity(
-    { cartRepository, productRepository },
+    { cartRepository, productRepository, discountRepository },
     { actor, dto },
   );
 
@@ -128,7 +135,7 @@ export const removeCartItemController = async (req: Request, res: Response) => {
   const { productId } = removeCartItemParamSchema.parse(req.params);
 
   const cart = await removeCartItem(
-    { cartRepository, productRepository },
+    { cartRepository, productRepository, discountRepository },
     { actor, dto: { productId } },
   );
 
@@ -145,7 +152,42 @@ export const clearCartController = async (req: Request, res: Response) => {
   }
 
   const cart = await clearCart(
-    { cartRepository, productRepository },
+    { cartRepository, productRepository, discountRepository },
+    { actor },
+  );
+
+  res.status(200).json(cart);
+};
+
+export const applyCouponController = async (req: Request, res: Response) => {
+  const actor = req.user;
+
+  if (!actor) {
+    return res.status(401).json({
+      message: "Unauthorized - token not found",
+    });
+  }
+
+  const dto = applyCouponSchema.parse(req.body);
+  const cart = await applyCoupon(
+    { cartRepository, productRepository, discountRepository },
+    { actor, dto },
+  );
+
+  res.status(200).json(cart);
+};
+
+export const removeCouponController = async (req: Request, res: Response) => {
+  const actor = req.user;
+
+  if (!actor) {
+    return res.status(401).json({
+      message: "Unauthorized - token not found",
+    });
+  }
+
+  const cart = await removeCouponFromCart(
+    { cartRepository, productRepository, discountRepository },
     { actor },
   );
 

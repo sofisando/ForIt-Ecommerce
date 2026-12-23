@@ -1,3 +1,4 @@
+import type { DiscountType } from "@forit/domain";
 import type { PaginationQueryDTO } from "./pagination.dto.js";
 
 //no se hace un createCartDTO porque no se le pasan items al crear el carrito
@@ -35,21 +36,47 @@ export interface CartSummaryResponseDTO {
   updatedAt: Date;
 }
 
+export interface CartItemDiscountDTO {
+  id: string;
+  name: string;
+  type: DiscountType;
+  value: number;
+  amount: number;
+}
+
 export interface CartItemResponseDTO {
   productId: string;
   name: string;
   imageUrl: string;
-  price: number;
   stock: number;
   quantity: number;
+  originalPrice: number;
+  price: number;
+  originalSubtotal: number;
   subtotal: number;
+  discount: number;
+  discountApplied: CartItemDiscountDTO | null;
+}
+
+export interface CartCouponDTO {
+  code: string;
+  name: string;
+  type: DiscountType;
+  value: number;
+  discount: number;
 }
 
 export interface CartResponseDTO {
   id: string;
   userId: string;
   totalItems: number;
+  subtotal: number;
+  offerDiscount: number;
+  couponDiscount: number;
+  discountTotal: number;
   total: number;
+  couponCode: string | null;
+  coupon: CartCouponDTO | null;
   items: CartItemResponseDTO[];
   createdAt: Date;
   updatedAt: Date;

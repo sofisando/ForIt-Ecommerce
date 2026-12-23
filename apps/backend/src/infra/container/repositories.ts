@@ -1,10 +1,14 @@
 import { prisma } from "@infra/prisma/prisma.js";
 import {
   CartRepositoryPrisma,
+  CategoryRepositoryPrisma,
+  DiscountRepositoryPrisma,
   OrderRepositoryPrisma,
   ProductRepositoryPrisma,
 } from "@infra/repos/index.js";
 
 export const cartRepository = new CartRepositoryPrisma(prisma);
+export const categoryRepository = new CategoryRepositoryPrisma(prisma);
 export const productRepository = new ProductRepositoryPrisma(prisma);
 export const orderRepository = new OrderRepositoryPrisma(prisma);
+export const discountRepository = new DiscountRepositoryPrisma(prisma);

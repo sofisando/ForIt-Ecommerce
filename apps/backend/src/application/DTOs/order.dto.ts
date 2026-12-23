@@ -9,13 +9,32 @@ export interface UpdateOrderStateDTO {
   state: OrderState;
 }
 
+export interface OrderItemDiscountDTO {
+  id: string;
+  name: string;
+  type: string;
+  value: number;
+  amount: number;
+}
+
 export interface OrderItemResponseDTO {
   productId: string;
   name: string;
   imageUrl: string;
   unitPrice: number;
+  originalUnitPrice: number;
+  discount: number;
+  discountApplied: OrderItemDiscountDTO | null;
   quantity: number;
   subtotal: number;
+}
+
+export interface OrderCouponDTO {
+  code: string;
+  name: string;
+  type: string;
+  value: number;
+  amount: number;
 }
 
 export interface OrderResponseDTO {
@@ -24,6 +43,12 @@ export interface OrderResponseDTO {
   customerName: string;
   customerEmail: string;
   state: OrderState;
+  subtotal: number;
+  offerDiscount: number;
+  couponDiscount: number;
+  discountTotal: number;
+  couponCode: string | null;
+  coupon: OrderCouponDTO | null;
   total: number;
   date: Date;
   items: OrderItemResponseDTO[];

@@ -7,8 +7,12 @@ import {
   CartNotFoundError,
   CategoryAlreadyExistsError,
   CategoryNotFoundError,
+  DiscountAlreadyExistsError,
+  DiscountNotFoundError,
   IncorrectPasswordError,
   InsufficientStockError,
+  InvalidCouponError,
+  InvalidDiscountError,
   InvalidOrderStateError,
   OrderNotFoundError,
   PasswordReuseError,
@@ -42,12 +46,21 @@ export function mapDomainError(error: unknown): MappedError | null {
   if (error instanceof OrderNotFoundError) {
     return { status: 404, message: "Order not found" };
   }
+  if (error instanceof DiscountNotFoundError) {
+    return { status: 404, message: "Discount not found" };
+  }
 
   if (error instanceof CartEmptyError) {
     return { status: 400, message: "Cart is empty" };
   }
   if (error instanceof InvalidOrderStateError) {
     return { status: 400, message: "Invalid order state transition" };
+  }
+  if (error instanceof InvalidDiscountError) {
+    return { status: 400, message: error.message };
+  }
+  if (error instanceof InvalidCouponError) {
+    return { status: 400, message: "Invalid or expired coupon" };
   }
 
   if (error instanceof UserAlreadyExistsError) {
@@ -58,6 +71,9 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof CartAlreadyExistsError) {
     return { status: 409, message: "Cart already exists" };
+  }
+  if (error instanceof DiscountAlreadyExistsError) {
+    return { status: 409, message: "Discount code already exists" };
   }
   if (error instanceof InsufficientStockError) {
     return { status: 409, message: "Insufficient stock" };

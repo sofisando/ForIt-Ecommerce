@@ -1,5 +1,7 @@
 import {
   Order,
+  type CouponInOrder,
+  type DiscountInOrder,
   type OrderState,
   type ProductInOrder,
 } from "@forit/domain";
@@ -18,7 +20,9 @@ type OrderItemSnapshot = {
   name?: string;
   imageUrl?: string;
   unitPrice?: number;
+  originalUnitPrice?: number;
   subtotal?: number;
+  discountApplied?: DiscountInOrder;
 };
 
 function roundMoney(value: number): number {
@@ -36,16 +40,31 @@ export class OrderMapper {
         name: snapshot.name ?? "",
         imageUrl: snapshot.imageUrl ?? "",
         price: unitPrice,
+        originalPrice: snapshot.originalUnitPrice ?? unitPrice,
         quantity: item.quantity,
         subtotal: roundMoney(unitPrice * item.quantity),
+        ...(snapshot.discountApplied
+          ? { discountApplied: snapshot.discountApplied }
+          : {}),
       };
     });
+
+    const rawCoupon = prismaOrder.couponSnapshot;
+    const coupon =
+      rawCoupon && typeof rawCoupon === "object" && !Array.isArray(rawCoupon)
+        ? (rawCoupon as unknown as CouponInOrder)
+        : null;
 
     return new Order({
       id: prismaOrder.id,
       userId: prismaOrder.userId,
       products,
       branchId: null,
+      subtotal: prismaOrder.subtotal.toNumber(),
+      offerDiscount: prismaOrder.offerDiscount.toNumber(),
+      couponDiscount: prismaOrder.couponDiscount.toNumber(),
+      couponCode: prismaOrder.couponCode,
+      coupon,
       total: prismaOrder.total.toNumber(),
       state: prismaOrder.state as OrderState,
       date: prismaOrder.date,
@@ -62,6 +81,20 @@ export class OrderMapper {
       customerName: order.customer?.name ?? "",
       customerEmail: order.customer?.email ?? "",
       state: order.state,
+      subtotal: order.subtotal,
+      offerDiscount: order.offerDiscount,
+      couponDiscount: order.couponDiscount,
+      discountTotal: order.discountTotal,
+      couponCode: order.couponCode,
+      coupon: order.coupon
+        ? {
+            code: order.coupon.code,
+            name: order.coupon.name,
+            type: order.coupon.type,
+            value: order.coupon.value,
+            amount: order.coupon.amount,
+          }
+        : null,
       total: order.total,
       date: order.date,
       items: order.products.map(
@@ -70,6 +103,9 @@ export class OrderMapper {
           name: product.name,
           imageUrl: product.imageUrl,
           unitPrice: product.price,
+          originalUnitPrice: product.originalPrice ?? product.price,
+          discount: product.discountApplied?.amount ?? 0,
+          discountApplied: product.discountApplied ?? null,
           quantity: product.quantity,
           subtotal: product.subtotal,
         }),

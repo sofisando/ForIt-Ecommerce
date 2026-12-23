@@ -7,6 +7,7 @@ import {
   CartNotFoundError,
   type AuthenticatedUser,
   type CartRepository,
+  type DiscountRepository,
   type ProductRepository,
 } from "@forit/domain";
 import { buildCartResponse } from "./cart-response.js";
@@ -14,6 +15,7 @@ import { buildCartResponse } from "./cart-response.js";
 interface RemoveCartItemDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
+  discountRepository: DiscountRepository;
 }
 
 interface RemoveCartItemPayload {
@@ -22,7 +24,11 @@ interface RemoveCartItemPayload {
 }
 
 export async function removeCartItem(
-  { cartRepository, productRepository }: RemoveCartItemDeps,
+  {
+    cartRepository,
+    productRepository,
+    discountRepository,
+  }: RemoveCartItemDeps,
   { actor, dto }: RemoveCartItemPayload,
 ): Promise<CartResponseDTO> {
   const cart = await cartRepository.getCartByUserId(actor.userId);
@@ -36,5 +42,5 @@ export async function removeCartItem(
 
   await cartRepository.save(cart);
 
-  return buildCartResponse(cart, productRepository);
+  return buildCartResponse(cart, productRepository, discountRepository);
 }

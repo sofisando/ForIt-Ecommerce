@@ -16,6 +16,7 @@ import {
   type OrderRepository,
 } from "@forit/domain";
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
+import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
 import { describe, expect, test } from "vitest";
 import { checkout } from "./checkout.js";
@@ -75,6 +76,7 @@ describe("checkout and orders", () => {
       {
         cartRepository: makeCartRepository(makeCart()),
         productRepository: new MockedProductRepository([product]),
+        discountRepository: new MockedDiscountRepository(),
         orderRepository: makeOrderRepository((input) => {
           captured = input;
           return input.order;
@@ -92,6 +94,7 @@ describe("checkout and orders", () => {
         name: "Producto",
         imageUrl: "",
         price: 10.5,
+        originalPrice: 10.5,
         quantity: 2,
         subtotal: 21,
       },
@@ -109,6 +112,7 @@ describe("checkout and orders", () => {
         {
           cartRepository: makeCartRepository(makeCart("", 0)),
           productRepository,
+          discountRepository: new MockedDiscountRepository(),
           orderRepository,
         },
         { actor: client },
@@ -120,6 +124,7 @@ describe("checkout and orders", () => {
         {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
+          discountRepository: new MockedDiscountRepository(),
           orderRepository,
         },
         { actor: { userId: "admin-1", role: UserRole.ADMIN } },
@@ -131,6 +136,7 @@ describe("checkout and orders", () => {
         {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
+          discountRepository: new MockedDiscountRepository(),
           orderRepository,
         },
         { actor: client },
@@ -142,6 +148,7 @@ describe("checkout and orders", () => {
         {
           cartRepository: makeCartRepository(makeCart("missing", 1)),
           productRepository,
+          discountRepository: new MockedDiscountRepository(),
           orderRepository,
         },
         { actor: client },

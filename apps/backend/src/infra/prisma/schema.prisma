@@ -65,22 +65,26 @@ model Discount {
   id         String       @id @default(uuid())
   name       String
   type       DiscountType
-  value      Int
-  active     Boolean
+  value      Decimal      @db.Decimal(10, 2)
+  code       String?      @unique
+  active     Boolean      @default(true)
   dateFrom   DateTime
   dateTo     DateTime
   categories Category[]   @relation("DiscountCategories")
   products   Product[]    @relation("DiscountProducts")
+
+  @@index([active, dateFrom, dateTo])
 }
 
 model Cart {
-  id        String     @id @default(uuid())
-  userId    String     @unique
-  user      User       @relation(fields: [userId], references: [id])
+  id         String     @id @default(uuid())
+  userId     String     @unique
+  user       User       @relation(fields: [userId], references: [id])
+  couponCode String?
 
-  items     CartItem[]
-  createdAt DateTime   @default(now()) //para casos de uso donde pasado un timpo podamos decir: "Todavía tenés productos en tu carrito." o borrar carrito cuando pasa mucho tiempo, pero este último no me pinta 
-  updatedAt DateTime   @updatedAt //cada vez que modificas el carrito se actualiza la fecha de modificación
+  items      CartItem[]
+  createdAt  DateTime   @default(now()) //para casos de uso donde pasado un timpo podamos decir: "Todavía tenés productos en tu carrito." o borrar carrito cuando pasa mucho tiempo, pero este último no me pinta 
+  updatedAt  DateTime   @updatedAt //cada vez que modificas el carrito se actualiza la fecha de modificación
 }
 
 model CartItem {
@@ -115,14 +119,19 @@ enum OrderState {
 }
 
 model Order {
-  id       String      @id @default(uuid())
-  userId   String
-  user       User @relation(fields: [userId], references: [id])
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
   // branchId String?
-  total    Decimal     @db.Decimal(10, 2)
-  state    OrderState  @default(PENDING)
-  date     DateTime    @default(now())
-  items    OrderItem[]
+  subtotal       Decimal     @db.Decimal(10, 2)
+  offerDiscount  Decimal     @default(0) @db.Decimal(10, 2)
+  couponDiscount Decimal     @default(0) @db.Decimal(10, 2)
+  couponCode     String?
+  couponSnapshot Json?
+  total          Decimal     @db.Decimal(10, 2)
+  state          OrderState  @default(PENDING)
+  date           DateTime    @default(now())
+  items          OrderItem[]
 
   @@index([userId])
   @@index([date])

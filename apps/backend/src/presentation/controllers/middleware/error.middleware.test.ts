@@ -5,8 +5,12 @@ import {
   CartNotFoundError,
   CategoryAlreadyExistsError,
   CategoryNotFoundError,
+  DiscountAlreadyExistsError,
+  DiscountNotFoundError,
   IncorrectPasswordError,
   InsufficientStockError,
+  InvalidCouponError,
+  InvalidDiscountError,
   InvalidOrderStateError,
   OrderNotFoundError,
   PasswordReuseError,
@@ -28,6 +32,7 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new CartNotFoundError())).toEqual({ status: 404, message: "Cart not found" });
     expect(mapDomainError(new CartItemNotFoundError())).toEqual({ status: 404, message: "Product not in cart" });
     expect(mapDomainError(new OrderNotFoundError())).toEqual({ status: 404, message: "Order not found" });
+    expect(mapDomainError(new DiscountNotFoundError())).toEqual({ status: 404, message: "Discount not found" });
   });
 
   test("maps already exists errors to 409", () => {
@@ -35,6 +40,10 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new CategoryAlreadyExistsError())).toEqual({ status: 409, message: "Category already exists" });
     expect(mapDomainError(new CartAlreadyExistsError())).toEqual({ status: 409, message: "Cart already exists" });
     expect(mapDomainError(new InsufficientStockError())).toEqual({ status: 409, message: "Insufficient stock" });
+    expect(mapDomainError(new DiscountAlreadyExistsError())).toEqual({
+      status: 409,
+      message: "Discount code already exists",
+    });
   });
 
   test("maps cart and order business errors to 400", () => {
@@ -42,6 +51,14 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new InvalidOrderStateError())).toEqual({
       status: 400,
       message: "Invalid order state transition",
+    });
+    expect(mapDomainError(new InvalidDiscountError("Invalid value"))).toEqual({
+      status: 400,
+      message: "Invalid value",
+    });
+    expect(mapDomainError(new InvalidCouponError())).toEqual({
+      status: 400,
+      message: "Invalid or expired coupon",
     });
   });
 

@@ -2,11 +2,21 @@ import { InvalidOrderStateError } from "../errors/types-errors.js";
 import { Entity } from "../utils/types/entity.js";
 // ------------
 // “Snapshot” del descuento en el momento del checkout
-interface DiscountInCart {
+export interface DiscountInOrder {
   id: string;
   name: string;
   type: string;
   value: number;
+  amount: number;
+}
+
+// “Snapshot” del cupón en el momento del checkout
+export interface CouponInOrder {
+  code: string;
+  name: string;
+  type: string;
+  value: number;
+  amount: number;
 }
 // “Snapshot” de la variante en el momento del checkout
 interface VariantInCart {
@@ -23,8 +33,9 @@ export interface ProductInOrder {
   name: string;
   imageUrl: string;
   price: number;
+  originalPrice?: number;
   variant?: VariantInCart;
-  discountApplied?: DiscountInCart;
+  discountApplied?: DiscountInOrder;
   quantity: number;
   subtotal: number;
 }
@@ -61,6 +72,11 @@ export class Order extends Entity {
     products: ProductInOrder[];
     branchId: string | null;
     total: number;
+    subtotal?: number;
+    offerDiscount?: number;
+    couponDiscount?: number;
+    couponCode?: string | null;
+    coupon?: CouponInOrder | null;
     state: OrderState;
     date: Date;
     customer?: OrderCustomer | undefined;
@@ -75,6 +91,12 @@ export class Order extends Entity {
     this.products = params.products;
     this.branchId = params.branchId;
     this.total = params.total;
+    this.subtotal = params.subtotal ?? params.total;
+    this.offerDiscount = params.offerDiscount ?? 0;
+    this.couponDiscount = params.couponDiscount ?? 0;
+    this.coupon = params.coupon ?? null;
+    this.couponCode =
+      params.coupon?.code ?? params.couponCode ?? null;
     this.state = params.state;
     this.date = params.date;
     this.customer = params.customer;
@@ -84,9 +106,18 @@ export class Order extends Entity {
   public readonly products: ProductInOrder[];
   public readonly branchId: string | null;
   public readonly total: number;
+  public readonly subtotal: number;
+  public readonly offerDiscount: number;
+  public readonly couponDiscount: number;
+  public readonly couponCode: string | null;
+  public readonly coupon: CouponInOrder | null;
   public state: OrderState;
   public readonly date: Date;
   public readonly customer: OrderCustomer | undefined;
+
+  get discountTotal(): number {
+    return Math.round((this.offerDiscount + this.couponDiscount) * 100) / 100;
+  }
 
   changeState(nextState: OrderState): void {
     if (!allowedTransitions[this.state].includes(nextState)) {

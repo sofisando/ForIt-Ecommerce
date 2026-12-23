@@ -2,13 +2,17 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
   addItemToCartSchema,
+  applyCouponSchema,
+  createDiscountSchema,
   createProductSchema,
   createUserSchema,
+  getDiscountsQuerySchema,
   getOrdersQuerySchema,
   getProductsQuerySchema,
   paginationQuerySchema,
   removeCartItemParamSchema,
   updateCartItemSchema,
+  updateDiscountSchema,
   updateOrderStateSchema,
   updateUserSchema,
 } from "./index.js";
@@ -172,6 +176,71 @@ describe("user and cart validation", () => {
     expect(updateOrderStateSchema.safeParse({ state: "nope" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("discount and coupon validation", () => {
+  const baseDiscount = {
+    name: "Promo",
+    type: "PERCENTAGE",
+    value: 10,
+    code: "promo10",
+    active: true,
+    dateFrom: "2026-01-01T00:00:00.000Z",
+    dateTo: "2027-01-01T00:00:00.000Z",
+    productsApplied: [],
+    categoriesApplied: [],
+  };
+
+  test("parses discounts, uppercases codes, and defaults optional fields", () => {
+    const parsed = createDiscountSchema.parse(baseDiscount);
+
+    expect(parsed.code).toBe("PROMO10");
+    expect(parsed.dateFrom).toBeInstanceOf(Date);
+    expect(createDiscountSchema.parse({ ...baseDiscount, code: "" }).code).toBe(
+      null,
+    );
+    expect(createDiscountSchema.safeParse({ ...baseDiscount, code: "a" }).success).toBe(
+      false,
+    );
+  });
+
+  test("rejects invalid percentages, decimals and date ranges", () => {
+    expect(
+      createDiscountSchema.safeParse({
+        ...baseDiscount,
+        type: "PERCENTAGE",
+        value: 101,
+      }).success,
+    ).toBe(false);
+    expect(
+      createDiscountSchema.safeParse({ ...baseDiscount, value: 10.555 }).success,
+    ).toBe(false);
+    expect(
+      createDiscountSchema.safeParse({
+        ...baseDiscount,
+        dateFrom: "2027-02-01T00:00:00.000Z",
+      }).success,
+    ).toBe(false);
+    expect(
+      createDiscountSchema.safeParse({ ...baseDiscount, type: "OTHER" }).success,
+    ).toBe(false);
+  });
+
+  test("validates update payloads and query filters", () => {
+    expect(updateDiscountSchema.safeParse({}).success).toBe(false);
+    expect(updateDiscountSchema.safeParse({ active: false }).success).toBe(true);
+    expect(getDiscountsQuerySchema.parse({ kind: "coupon" }).kind).toBe(
+      "coupon",
+    );
+    expect(
+      getDiscountsQuerySchema.safeParse({ kind: "invalid" }).success,
+    ).toBe(false);
+  });
+
+  test("normalizes coupon codes when applying to cart", () => {
+    expect(applyCouponSchema.parse({ code: " promo10 " }).code).toBe("PROMO10");
+    expect(applyCouponSchema.safeParse({ code: "   " }).success).toBe(false);
   });
 });
 

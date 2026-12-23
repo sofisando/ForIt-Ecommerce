@@ -180,8 +180,88 @@ async function seed() {
     });
   }
 
+  const now = new Date();
+  const discountFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const discountTo = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+
+  const discounts = [
+    {
+      id: "30000000-0000-4000-8000-000000000001",
+      name: "20% en Notebooks",
+      type: "PERCENTAGE" as const,
+      value: "20",
+      code: null,
+      categoryNames: ["Notebooks"],
+      productIds: [] as string[],
+    },
+    {
+      id: "30000000-0000-4000-8000-000000000002",
+      name: "10% en Audio",
+      type: "PERCENTAGE" as const,
+      value: "10",
+      code: null,
+      categoryNames: ["Audio"],
+      productIds: [] as string[],
+    },
+    {
+      id: "30000000-0000-4000-8000-000000000003",
+      name: "Bienvenido 10%",
+      type: "PERCENTAGE" as const,
+      value: "10",
+      code: "BIENVENIDO10",
+      categoryNames: [] as string[],
+      productIds: [] as string[],
+    },
+    {
+      id: "30000000-0000-4000-8000-000000000004",
+      name: "$50 en Celulares",
+      type: "FIXED_AMOUNT" as const,
+      value: "50",
+      code: "CELULARES50",
+      categoryNames: ["Celulares"],
+      productIds: [] as string[],
+    },
+  ];
+
+  for (const discount of discounts) {
+    const categoryIds = discount.categoryNames.map((name) => {
+      const categoryId = categoriesByName.get(name);
+
+      if (!categoryId) {
+        throw new Error(`Category not found for seed discount: ${name}`);
+      }
+
+      return categoryId;
+    });
+
+    const data = {
+      name: discount.name,
+      type: discount.type,
+      value: discount.value,
+      code: discount.code,
+      active: true,
+      dateFrom: discountFrom,
+      dateTo: discountTo,
+    };
+
+    await db.discount.upsert({
+      where: { id: discount.id },
+      update: {
+        ...data,
+        categories: { set: categoryIds.map((id) => ({ id })) },
+        products: { set: discount.productIds.map((id) => ({ id })) },
+      },
+      create: {
+        id: discount.id,
+        ...data,
+        categories: { connect: categoryIds.map((id) => ({ id })) },
+        products: { connect: discount.productIds.map((id) => ({ id })) },
+      },
+    });
+  }
+
   console.log(
-    `Seed completed: admin=${adminEmail}, client=${clientEmail}, categories=${categoryNames.length}, products=${products.length}`,
+    `Seed completed: admin=${adminEmail}, client=${clientEmail}, categories=${categoryNames.length}, products=${products.length}, discounts=${discounts.length}`,
   );
 }
 

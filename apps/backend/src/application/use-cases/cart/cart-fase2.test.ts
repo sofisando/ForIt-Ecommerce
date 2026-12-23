@@ -8,6 +8,7 @@ import {
   type CartRepository,
 } from "@forit/domain";
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
+import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
 import { describe, expect, test } from "vitest";
 import { addItemToCart } from "./addItemToCart.js";
@@ -46,6 +47,7 @@ describe("cart Fase 2 use cases", () => {
     const deps = {
       cartRepository: makeCartRepository(cart),
       productRepository,
+      discountRepository: new MockedDiscountRepository(),
     };
 
     const result = await addItemToCart(deps, {
@@ -58,12 +60,22 @@ describe("cart Fase 2 use cases", () => {
         productId: "p1",
         name: expect.any(String),
         imageUrl: expect.any(String),
+        originalPrice: 10.5,
         price: 10.5,
         stock: 3,
         quantity: 2,
+        originalSubtotal: 21,
         subtotal: 21,
+        discount: 0,
+        discountApplied: null,
       },
     ]);
+    expect(result.subtotal).toBe(21);
+    expect(result.offerDiscount).toBe(0);
+    expect(result.couponDiscount).toBe(0);
+    expect(result.discountTotal).toBe(0);
+    expect(result.couponCode).toBeNull();
+    expect(result.coupon).toBeNull();
     expect(result.total).toBe(21);
     expect(result.totalItems).toBe(2);
 
@@ -83,6 +95,7 @@ describe("cart Fase 2 use cases", () => {
         {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
+          discountRepository: new MockedDiscountRepository(),
         },
         { actor, dto: { productId: "missing", quantity: 1 } },
       ),
@@ -97,6 +110,7 @@ describe("cart Fase 2 use cases", () => {
     const deps = {
       cartRepository: makeCartRepository(cart),
       productRepository,
+      discountRepository: new MockedDiscountRepository(),
     };
 
     await addItemToCart(deps, {
@@ -134,6 +148,7 @@ describe("cart Fase 2 use cases", () => {
     const deps = {
       cartRepository: makeCartRepository(cart),
       productRepository,
+      discountRepository: new MockedDiscountRepository(),
     };
 
     await addItemToCart(deps, { actor, dto: { productId: "p1", quantity: 1 } });

@@ -1,35 +1,88 @@
-// import { Discount } from "@forit/domain/src/entities/discount.js";
-// import { DiscountService } from "@forit/domain/src/repos/discount-repository.js";
+import {
+  type Discount,
+  type DiscountRepository,
+  type PaginatedResult,
+  type PaginationOptions,
+} from "@forit/domain";
 
-// export class MockedDiscountService implements DiscountService {
-//   discounts: Discount[] = [];
+function matchesFilters(discount: Discount, filters: any): boolean {
+  if (!filters) return true;
 
-//   constructor(discounts: Discount[]) {
-//     this.discounts = discounts;
-//   }
+  if (typeof filters.active === "boolean" && discount.active !== filters.active) {
+    return false;
+  }
 
-//   findById = async (id: string): Promise<Discount | null> => {
-//     return this.discounts.find((discount) => discount.id == id) ?? null;
-//   };
-//   findAll = async (): Promise<Discount[]> => {
-//     return this.discounts;
-//   };
-//   async save(discount: Discount): Promise<void> {
-//     const index = this.discounts.findIndex((d) => d.id === discount.id);
+  if (filters.code === null && discount.code !== null) return false;
+  if (filters.code?.not === null && discount.code === null) return false;
 
-//     if (index === -1) {
-//       this.discounts.push(discount);
-//     } else {
-//       this.discounts[index] = discount;
-//     }
-//   }
-//   delete = async (data: { id: String }): Promise<void> => {
-//     this.discounts = this.discounts.filter((u) => u.id !== data.id);
-//   };
-//   findByName = async (name: string): Promise<Discount | undefined> => {
-//     return this.discounts.find((discount) => discount.name == name);
-//   };
-//   getActiveDiscounts = async (): Promise<Discount[]> => {
-//     return this.discounts.filter((discount) => discount.active === true);
-//   };
-// }
+  if (filters.name?.contains) {
+    const search = String(filters.name.contains).toLowerCase();
+    if (!discount.name.toLowerCase().includes(search)) return false;
+  }
+
+  if (filters.dateFrom?.lte instanceof Date) {
+    if (discount.dateFrom.getTime() > filters.dateFrom.lte.getTime()) {
+      return false;
+    }
+  }
+
+  if (filters.dateTo?.gte instanceof Date) {
+    if (discount.dateTo.getTime() < filters.dateTo.gte.getTime()) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export class MockedDiscountRepository implements DiscountRepository {
+  discounts: Discount[] = [];
+
+  constructor(discounts: Discount[] = []) {
+    this.discounts = discounts;
+  }
+
+  async getById(id: string): Promise<Discount | null> {
+    return this.discounts.find((discount) => discount.id === id) ?? null;
+  }
+
+  async findByCode(code: string): Promise<Discount | null> {
+    const normalized = code.trim().toUpperCase();
+
+    return (
+      this.discounts.find((discount) => discount.code === normalized) ?? null
+    );
+  }
+
+  async getActiveAt(date: Date): Promise<Discount[]> {
+    return this.discounts.filter((discount) => discount.isValidAt(date));
+  }
+
+  async getAll(
+    filters: any,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Discount>> {
+    const filtered = this.discounts.filter((discount) =>
+      matchesFilters(discount, filters),
+    );
+
+    return {
+      items: filtered.slice(skip, skip + take),
+      total: filtered.length,
+    };
+  }
+
+  async save(discount: Discount): Promise<void> {
+    const index = this.discounts.findIndex((item) => item.id === discount.id);
+
+    if (index === -1) {
+      this.discounts.push(discount);
+    } else {
+      this.discounts[index] = discount;
+    }
+  }
+
+  async delete(id: string): Promise<void> {
+    this.discounts = this.discounts.filter((discount) => discount.id !== id);
+  }
+}

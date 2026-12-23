@@ -16,7 +16,8 @@ export class CartMapper {
       PrismaCart.userId,
       PrismaCart.items.map(CartItemMapper.toDomain),
       PrismaCart.createdAt,
-      PrismaCart.updatedAt
+      PrismaCart.updatedAt,
+      PrismaCart.couponCode,
     );
   }
 
@@ -24,6 +25,7 @@ export class CartMapper {
     return {
       id: cart.id,
       userId: cart.userId,
+      couponCode: cart.couponCode,
       createdAt: cart.createdAt,
       updatedAt: cart.updatedAt,
     };

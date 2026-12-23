@@ -3,6 +3,7 @@ import {
   CartNotFoundError,
   type AuthenticatedUser,
   type CartRepository,
+  type DiscountRepository,
   type ProductRepository,
 } from "@forit/domain";
 import { buildCartResponse } from "./cart-response.js";
@@ -10,6 +11,7 @@ import { buildCartResponse } from "./cart-response.js";
 interface GetCartByUserIdDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
+  discountRepository: DiscountRepository;
 }
 
 interface GetCartByUserIdPayload {
@@ -17,7 +19,11 @@ interface GetCartByUserIdPayload {
 }
 
 export async function getCartByUserId(
-  { cartRepository, productRepository }: GetCartByUserIdDeps,
+  {
+    cartRepository,
+    productRepository,
+    discountRepository,
+  }: GetCartByUserIdDeps,
   { actor }: GetCartByUserIdPayload,
 ): Promise<CartResponseDTO> {
   const cart = await cartRepository.getCartByUserId(actor.userId);
@@ -26,5 +32,5 @@ export async function getCartByUserId(
     throw new CartNotFoundError();
   }
 
-  return buildCartResponse(cart, productRepository);
+  return buildCartResponse(cart, productRepository, discountRepository);
 }

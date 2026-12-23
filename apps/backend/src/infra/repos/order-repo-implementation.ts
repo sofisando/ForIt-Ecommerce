@@ -32,17 +32,59 @@ export class OrderRepositoryPrisma implements OrderRepository {
   }
 
   private toItemsCreate(order: Order) {
-    return order.products.map((product) => ({
-      quantity: product.quantity,
-      unitPrice: new Decimal(product.price),
-      snapshot: {
+    return order.products.map((product) => {
+      const discountApplied: Prisma.InputJsonObject | undefined =
+        product.discountApplied
+          ? {
+              id: product.discountApplied.id,
+              name: product.discountApplied.name,
+              type: product.discountApplied.type,
+              value: product.discountApplied.value,
+              amount: product.discountApplied.amount,
+            }
+          : undefined;
+
+      const snapshot: Prisma.InputJsonObject = {
         productId: product.productId,
         name: product.name,
         imageUrl: product.imageUrl,
         unitPrice: product.price,
+        originalUnitPrice: product.originalPrice ?? product.price,
         subtotal: product.subtotal,
-      } satisfies Prisma.InputJsonObject,
-    }));
+        ...(discountApplied ? { discountApplied } : {}),
+      };
+
+      return {
+        quantity: product.quantity,
+        unitPrice: new Decimal(product.price),
+        snapshot,
+      };
+    });
+  }
+
+  private toOrderData(order: Order) {
+    const couponSnapshot: Prisma.InputJsonObject | undefined = order.coupon
+      ? {
+          code: order.coupon.code,
+          name: order.coupon.name,
+          type: order.coupon.type,
+          value: order.coupon.value,
+          amount: order.coupon.amount,
+        }
+      : undefined;
+
+    return {
+      id: order.id,
+      userId: order.userId,
+      subtotal: new Decimal(order.subtotal),
+      offerDiscount: new Decimal(order.offerDiscount),
+      couponDiscount: new Decimal(order.couponDiscount),
+      couponCode: order.couponCode,
+      ...(couponSnapshot ? { couponSnapshot } : {}),
+      total: new Decimal(order.total),
+      state: order.state,
+      date: order.date,
+    };
   }
 
   async getById(id: string): Promise<Order | null> {
@@ -85,21 +127,23 @@ export class OrderRepositoryPrisma implements OrderRepository {
   }
 
   async save(order: Order): Promise<void> {
+    const data = this.toOrderData(order);
+
     await this.db.order.upsert({
       where: { id: order.id },
       create: {
-        id: order.id,
-        userId: order.userId,
-        total: new Decimal(order.total),
-        state: order.state,
-        date: order.date,
+        ...data,
         items: {
           create: this.toItemsCreate(order),
         },
       },
       update: {
-        total: new Decimal(order.total),
-        state: order.state,
+        subtotal: data.subtotal,
+        offerDiscount: data.offerDiscount,
+        couponDiscount: data.couponDiscount,
+        couponCode: data.couponCode,
+        total: data.total,
+        state: data.state,
       },
     });
   }
@@ -134,11 +178,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
 
       await tx.order.create({
         data: {
-          id: order.id,
-          userId: order.userId,
-          total: new Decimal(order.total),
-          state: order.state,
-          date: order.date,
+          ...this.toOrderData(order),
           items: {
             create: this.toItemsCreate(order),
           },
@@ -148,6 +188,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
       await tx.cart.update({
         where: { id: cartId },
         data: {
+          couponCode: null,
           items: { deleteMany: {} },
         },
       });

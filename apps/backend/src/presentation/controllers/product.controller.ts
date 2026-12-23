@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { findBestOfferForItem } from "@forit/domain";
 import {
   createProduct,
   deleteProduct,
@@ -6,7 +7,10 @@ import {
   getProducts,
   updateProduct,
 } from "@app/use-cases/index.js";
-import { productRepository } from "@infra/container/repositories.js";
+import {
+  discountRepository,
+  productRepository,
+} from "@infra/container/repositories.js";
 import { ProductMapper } from "@infra/mappers/product.mapper.js";
 import {
   createProductSchema,
@@ -26,9 +30,23 @@ export const getProductsController = async (req: Request, res: Response) => {
     dto,
   );
 
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+
   res.status(200).json({
     ...result,
-    items: result.items.map(ProductMapper.toResponseDTO),
+    items: result.items.map((product) =>
+      ProductMapper.toResponseDTO(
+        product,
+        findBestOfferForItem({
+          discounts,
+          productId: product.id,
+          categoryId: product.categoryId,
+          unitPrice: product.price.toNumber(),
+          now,
+        }),
+      ),
+    ),
   });
 };
 
@@ -36,7 +54,18 @@ export const getProductByIdController = async (req: Request, res: Response) => {
   const { id } = getProductByIdParamSchema.parse(req.params);
 
   const product = await getProductById({ productRepository }, { id });
-  res.status(200).json(ProductMapper.toResponseDTO(product));
+
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+  const bestOffer = findBestOfferForItem({
+    discounts,
+    productId: product.id,
+    categoryId: product.categoryId,
+    unitPrice: product.price.toNumber(),
+    now,
+  });
+
+  res.status(200).json(ProductMapper.toResponseDTO(product, bestOffer));
 };
 
 // --------------------------- # protected endpoints # ------------------------------
@@ -59,7 +88,17 @@ export const createProductController = async (req: Request, res: Response) => {
     { actor, dto },
   );
 
-  res.status(201).json(ProductMapper.toResponseDTO(product));
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+  const bestOffer = findBestOfferForItem({
+    discounts,
+    productId: product.id,
+    categoryId: product.categoryId,
+    unitPrice: product.price.toNumber(),
+    now,
+  });
+
+  res.status(201).json(ProductMapper.toResponseDTO(product, bestOffer));
 };
 
 export const deleteProductController = async (req: Request, res: Response) => {
@@ -93,5 +132,16 @@ export const updateProductController = async (req: Request, res: Response) => {
     { productRepository },
     { actor, id, dto },
   );
-  res.status(200).json(ProductMapper.toResponseDTO(updatedProduct));
+
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+  const bestOffer = findBestOfferForItem({
+    discounts,
+    productId: updatedProduct.id,
+    categoryId: updatedProduct.categoryId,
+    unitPrice: updatedProduct.price.toNumber(),
+    now,
+  });
+
+  res.status(200).json(ProductMapper.toResponseDTO(updatedProduct, bestOffer));
 };

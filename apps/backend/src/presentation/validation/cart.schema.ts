@@ -23,3 +23,12 @@ export const updateCartItemSchema = z.object({
 export const removeCartItemParamSchema = z.object({
   productId: productIdSchema,
 });
+
+export const applyCouponSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "code is required")
+    .max(40)
+    .transform((value) => value.toUpperCase()),
+});
