@@ -14,29 +14,28 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 ## Ideas / pendientes técnicos (estado: Idea, sin implementar)
 
 ### Órdenes y descuentos
-- `Order`, `OrderItem`, `Discount`, `Variant` y `Stock` existen en dominio/schema Prisma pero no tienen repos/use cases/controllers/routes en backend.
-- Falta definir flujo de creación de pedido desde carrito, snapshot de productos y aplicación de descuentos.
-- `Stock` está comentado en `schema.prisma`; revisar diseño (producto vs variante vs sucursal) antes de activarlo.
-
-### Carrito
-- Endpoints sin implementar/comentados en `cart.routes.ts`: `getById`, `delete`, `update`.
+- **Pedidos y stock de producto → Implementado (Fase 2, 2026-12-23):** `Product.stock`; `Order`/`OrderItem` cableados con `OrderRepositoryPrisma` (checkout transaccional con descuento condicional de stock, snapshot, vaciado de carrito, transiciones de estado y reposición de stock al cancelar), use cases `order/*`, `OrderMapper`, validation y rutas `/orders`. Enum Prisma `ACEPTED` renombrado a `ACCEPTED`.
+- **Pendientes:** `Discount`, `Variant` y el modelo `Stock` (comentado en `schema.prisma`, variantes/sucursales) siguen sin cablear; Fase 3 (descuentos) y variantes en Fase 5. `Order.branchId` queda como `null` fijo (sin sucursales por ahora).
 - `CartItem` tiene `variantId` comentado; definir si las variantes entran al carrito y ajustar unique `(cartId, productId, variantId)`.
 
+### Carrito
+- **Implementado (Fase 2, 2026-12-23):** `POST /carts/addItem` valida producto/stock y devuelve `CartResponseDTO`; `PATCH /carts/updateItem`, `DELETE /carts/removeItem/:productId`, `POST /carts/clear` y `getByUserId` comparten `buildCartResponse` (precios numéricos vía `Money.toNumber()` y `stock` por ítem). Validaciones zod y errores de dominio mapeados. Los viejos endpoints comentados `getById`/`delete`/`update` siguen sin exponerse.
+
 ### Consistencia de backend
-- `infra/container/repositories.ts` solo instancia product y cart; user/category instancian repos en controllers. Unificar criterio si se sigue ampliando.
+- `infra/container/repositories.ts` instancia product, cart y order; user/category instancian repos en controllers. Unificar criterio si se sigue ampliando.
 - Manejo de errores centralizado → **Implementado (Fase 0.2, 2026-12-18)** en `error.middleware.ts`; los controllers no usan `try/catch`.
 - Validación de entrada con zod → **Implementado (Fase 0.4, 2026-12-19)** en `presentation/validation/*.schema.ts`; `ZodError` → 400 con `{ field, message }`. Cuidado con decimales en `price`: tanto el schema zod como `Money` (`domain/src/ValueObjects/Money.ts`) usan tolerancia `1e-8` porque `19.99 * 100` en JS no es entero exacto. `Money` tiene test de regresión (`domain/src/ValueObjects/Money.test.ts`).
 - Paginación estándar → **Implementado (Fase 0.5, 2026-12-19)**: `Repository.getAll(filters, { skip, take })` devuelve `{ items, total }`; envelope `{ items, total, page, limit }` (`page=1`, `limit=20` default, max `100`); repos Prisma con `orderBy` estable + `count`.
 - Seed demo idempotente → **Implementado (Fase 0.6, 2026-12-19)** en `infra/prisma/seed.ts`; requiere `SEED_ADMIN_PASSWORD`/`SEED_CLIENT_PASSWORD` en `.dev.env`; configuración en `prisma.config.ts` y script `pnpm --filter backend seed`.
-- Revisar tests de cart comentados/legacy y decidir si se recuperan o se eliminan con autorización.
+- Tests legacy vacíos de carrito eliminados (2026-12-23); los reemplazaron suites activas de Fase 2 (`cart-fase2.test.ts`, `order/checkout.test.ts`). `pnpm --filter backend test` corre la suite completa.
 - `domain/src/use-cases/` está comentado; decidir si se elimina definitivamente o se documenta como legacy.
 
 ### Entorno de desarrollo local (decisión 2026-12-19)
 - El desarrollo diario usa **PostgreSQL local** (`localhost:5432`, base `for_it`, usuario `sofi`; PostgreSQL 14.25) y backend/frontend locales. No hace falta Docker para iterar código.
 - Docker (PostgreSQL 17 + roles `forit_app`/`forit_migrator`/`forit_admin` + imágenes) queda reservado para pruebas de integración/producción; los roles `forit_*` no existen en la base local. El volumen Docker `forit_ecomerce_postgres_data` y la base `forit_db` son independientes de la base local.
-- El seed ya se ejecutó en la base local con los usuarios viejos `admin@forit.local` / `cliente@forit.local`; no borra los datos previos. Desde 2026-12-23 el seed usa `admin@tienda.local` / `cliente@tienda.local` y productos genéricos: hay que reejecutarlo para actualizar la base local (las contraseñas siguen en `.dev.env`, no versionado).
+- El seed se reejecutó en la base local el 2026-12-23 con `admin@tienda.local` / `cliente@tienda.local`, productos genéricos y stock; no borra los usuarios/datos previos `@forit.local`. Las contraseñas siguen en `.dev.env`, no versionado.
 - Motivo de la diferencia Docker vs local: la imagen del backend congela el código compilado y requiere rebuild; PostgreSQL escribe datos/esquema en el volumen en caliente. La imagen de PostgreSQL no se reconstruye por datos ni migraciones.
-- Docker se retoma cuando se quiera validar PostgreSQL 17, permisos por rol o el armado de imágenes antes de desplegar.
+- Docker se retoma cuando se quiera validar PostgreSQL 17, permisos por rol o el armado de imágenes antes de desplegar. Decisión 2026-12-23: posponer la actualización de Docker/migración en Docker mientras se sigan haciendo cambios de features (Fase 3, etc.); aplicar migraciones acumuladas y rebuild de imágenes al retomar integración/producción.
 
 ### Frontend nuevo (Implementado en rama `add_frontend`, 2026-12-20)
 - **Reescritura desde cero** en `apps/frontend/` (trackeado en rama `add_frontend`). El frontend legacy se movió a `legacy/frontend-legacy/` (ignorado por `.gitignore`) como referencia local; no se pule ni se commitea.
@@ -60,6 +59,15 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
 - **Login/registro animado:** `AuthLayout` conserva una tarjeta dividida en desktop con panel de marca que se desliza (`translate-x`/`left`, 700 ms) según la ruta activa (`/login` o `/registro`), con CTA para cambiar de modo preservando `?from=`. Los formularios siguen siendo rutas independientes con react-hook-form/zod y fade al cambiar. En móvil se oculta el panel y queda el formulario con link para volver.
 - **Verificación:** lint OK, 26 tests frontend OK (se agregó test de placeholders), build `tsc + vite` OK. Prueba manual en navegador pendiente.
 
+### Fase 2 — Carrito, stock y pedidos (Implementado, 2026-12-23)
+
+- **Decisión de stock:** stock simple a nivel producto (`Product.stock Int @default(0)`, entero `>= 0`); variantes/sucursales quedan para fases posteriores. El stock se expone en `ProductResponseDTO` y en cada ítem de `CartResponseDTO`; los casos de uso de carrito/checkout lo validan y el backend es la autoridad final (la UI deshabilita cantidades fuera de rango).
+- **Migración:** `20261223120000_fase2_cart_stock_orders` — `Product.stock`, `ALTER TYPE "OrderState" RENAME VALUE 'ACEPTED' TO 'ACCEPTED'`, `Order.state DEFAULT 'PENDING'`, índices `Order_userId_idx`, `Order_date_idx`, `OrderItem_orderId_idx`. Aplicada en PostgreSQL local; falta aplicarla en el volume Docker cuando se retome.
+- **Carrito:** `POST /carts/addItem` (200 con `CartResponseDTO`), `PATCH /carts/updateItem`, `DELETE /carts/removeItem/:productId`, `POST /carts/clear`; todos validan carrito/producto/stock y devuelven el carrito actualizado. Errores: producto fuera del carrito → `CartItemNotFoundError` (404); cantidad > stock → `InsufficientStockError` (409).
+- **Checkout y pedidos:** `POST /orders/checkout` (solo CLIENT, carrito no vacío, snapshot de nombre/imagen/precio/subtotal, estado inicial `PENDING`); `OrderRepositoryPrisma.createFromCart` hace todo en `$transaction` (descuento condicional de stock por ítem con `updateMany where stock >= quantity`, alta de pedido + ítems, vaciado de ítems del carrito). `GET /orders/myOrders`, `GET /orders?state=...` (ADMIN), `GET /orders/getById/:id` (propio o ADMIN; ajeno → 404 para no filtrar existencia), `PATCH /orders/updateState/:id` (ADMIN). Transiciones en dominio (`Order.changeState`): `PENDING→ACCEPTED|CANCELED`, `ACCEPTED→READY|CANCELED`, `READY→DELIVERED|CANCELED`; `DELIVERED`/`CANCELED` terminales. Cancelar repone stock en la misma transacción; una transición inválida → `InvalidOrderStateError` (400).
+- **Frontend:** carrito editable con `+/-`, eliminar, vaciar con confirmación y checkout → `/mis-pedidos`; stock visible y bloqueo sin stock; `features/orders` con listado cliente y admin (filtro de estado y paginación en URL, cambio de estado limitado a transiciones válidas); formulario/listado admin de productos con `stock`; dashboard con total de pedidos.
+- **Verificación:** build dominio/backend, migración + seed local, smoke de API local (script en `/tmp/opencode/smoke-fase2.mjs`, pedido de prueba borrado al final), 82 tests backend en 24 archivos (`pnpm --filter backend test` completo), lint + 34 tests + build frontend. Temperatura ≤55 °C. Prueba manual en navegador realizada por la usuaria (2026-12-23). Detalle en `docs/CURRENT_TASK.md`.
+
 ### Backend detectado en la adaptación del frontend (detalle por punto)
 
 1. **Serialización de entidades (campos privados expuestos) — Implementado (Fase 0.1, 2026-12-18)**
@@ -75,15 +83,11 @@ Documento de trabajo para que las ideas de implementación no se pierdan al comp
    - Nuevo endpoint protegido `GET /users/me` (use case `getMe`) que devuelve `{ id, name, email, role }`.
    - Pendiente front: reemplazar el workaround de `AuthGuard` (validar sesión con `/carts/getByUserId`) por `/users/me` y definir si el usuario se guarda en localStorage o solo en memoria. Nota: ahora los endpoints de carrito tienen `requireRole(CLIENT)`, así que un ADMIN recibe 403 en `/carts/getByUserId` (el guard actual lo sigue tomando como sesión válida).
 
-4. **Carrito incompleto — Pendiente (Fase 2)**
-   - Faltan endpoints para actualizar cantidad, eliminar ítem, vaciar y checkout (`cart.routes.ts` tiene `getById`, `delete`, `update` comentados).
-   - `POST /carts/create` solo permite rol `CLIENT`; `addItemToCart` ahora responde `204` sin body (antes `200` con body vacío) y en Fase 2 debería devolver el carrito actualizado.
-   - `getCartByUserId` devuelve 404 si el usuario no tiene carrito.
-   - Impacto front: carrito local en localStorage con aviso; migrar a backend cuando estén los endpoints.
+4. **Carrito incompleto — Implementado (Fase 2, 2026-12-23)**
+   - Completados update cantidad, eliminar ítem, vaciar y `addItem` devolviendo `CartResponseDTO`; checkout en `/orders/checkout`. `getCartByUserId` sigue devolviendo 404 si no hay carrito. El frontend nuevo no usa localStorage para el carrito.
 
 5. **Funciones sin backend**
-   - Sin endpoints/repos/casos de uso para pedidos (`Order`), descuentos (`Discount`), favoritos, variantes/stock (`Stock` comentado en Prisma) ni subida de imágenes.
-   - Front: secciones visibles con aviso (`UnavailableNotice`) o toast.
+   - Pedidos y stock de producto implementados en Fase 2. Siguen sin backend: descuentos (`Discount`), favoritos, variantes/`Stock` (comentado en Prisma), subida de imágenes, pagos y gestión de usuarios. Ofertas/Cupones quedan como placeholders hasta Fase 3.
 
 ### Imágenes y almacenamiento (estado: En análisis — MinIO no se usa por ahora)
 - Decisión actual: no usar MinIO. `Product.imageUrl` sigue siendo un string con URL manual desde el formulario de producto.

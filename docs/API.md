@@ -13,7 +13,7 @@ Base URL local: `http://localhost:3000` (el frontend de desarrollo lo consume v�
 
 ### Paginación estándar
 
-Todos los endpoints de listado (`GET /products`, `/categories`, `/users`, `/carts`) aceptan:
+Todos los endpoints de listado (`GET /products`, `/categories`, `/users`, `/carts`, `/orders`, `/orders/myOrders`) aceptan:
 
 | Query | Tipo | Default | Reglas |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Respuesta:
 ```
 
 - `total` es la cantidad total de elementos que cumplen los filtros, no la cantidad de la página.
-- El orden es estable: productos, categorías y usuarios por nombre ascendente (desempate por `id`); carritos por `createdAt` ascendente (desempate por `id`).
+- El orden es estable: productos, categorías y usuarios por nombre ascendente (desempate por `id`); carritos por `createdAt` ascendente (desempate por `id`); pedidos por fecha descendente (desempate por `id`).
 - Si no hay resultados: `items: []`, `total: 0`.
 
 ### Error de validación (zod)
@@ -55,11 +55,11 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 | Status | Cuándo |
 |---|---|
-| `400` | Validación de entrada, JSON inválido, `PasswordReuseError` |
+| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida |
 | `401` | Falta/invalidación de autenticación, contraseña incorrecta |
 | `403` | Usuario autenticado sin permiso para el rol (incluye `UnauthorizedError` de use cases) |
-| `404` | Usuario/producto/categoría/carrito no encontrado, o ruta inexistente |
-| `409` | Usuario/categoría/carrito ya existente |
+| `404` | Usuario/producto/categoría/carrito/ítem de carrito/pedido no encontrado, o ruta inexistente |
+| `409` | Usuario/categoría/carrito ya existente, o stock insuficiente |
 | `500` | Error inesperado (se loguea en consola; no se exponen detalles) |
 
 ## Entidades de respuesta
@@ -73,6 +73,7 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
   "description": "Notebook liviana con 16 GB de RAM",
   "imageUrl": "https://placehold.co/600x600",
   "price": 1299.99,
+  "stock": 12,
   "categoryId": "uuid"
 }
 ```
@@ -122,6 +123,7 @@ Nunca incluye `passwordHash` ni `DNI`.
       "name": "Mouse inalámbrico Glide",
       "imageUrl": "https://placehold.co/600x600",
       "price": 49.99,
+      "stock": 20,
       "quantity": 2,
       "subtotal": 99.98
     }
@@ -130,6 +132,30 @@ Nunca incluye `passwordHash` ni `DNI`.
   "updatedAt": "2026-12-19T00:00:00.000Z"
 }
 ```
+
+### OrderResponseDTO
+
+```json
+{
+  "id": "uuid",
+  "userId": "uuid",
+  "state": "PENDING",
+  "total": 3799.98,
+  "date": "2026-12-23T12:00:00.000Z",
+  "items": [
+    {
+      "productId": "uuid",
+      "name": "Notebook Pro 16",
+      "imageUrl": "https://placehold.co/600x600",
+      "unitPrice": 1899.99,
+      "quantity": 2,
+      "subtotal": 3799.98
+    }
+  ]
+}
+```
+
+Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
 
 ## Productos (`/products`)
 
@@ -149,6 +175,7 @@ Nunca incluye `passwordHash` ni `DNI`.
   "description": "Descripción",
   "imageUrl": "https://example.com/imagen.jpg",
   "price": 1299.99,
+  "stock": 10,
   "categoryId": "uuid"
 }
 ```
@@ -158,6 +185,7 @@ Reglas de validación destacadas:
 - `description`: requerido, hasta 2000 caracteres.
 - `imageUrl`: requerido; puede ser vacío (`""`) o una URL válida (`http`/`https` u otra parseable por `URL.canParse`).
 - `price`: número finito, mayor a `0`, máximo 2 decimales.
+- `stock`: entero `>= 0`; opcional al crear (default `0`) y editable por `PATCH`.
 - `categoryId`: requerido.
 - `PATCH`: todos los campos son opcionales, pero se exige al menos uno.
 - Filtros: `search` busca en nombre y descripción (case-insensitive); `minPrice` no puede ser mayor que `maxPrice`.
@@ -205,14 +233,41 @@ Validaciones destacadas:
 |---|---|---|---|---|
 | `GET` | `/carts` | `ADMIN` | query: `page`, `limit` | `200` paginado de `CartSummaryResponseDTO` |
 | `POST` | `/carts/create` | `CLIENT` | — | `201` `CartSummaryResponseDTO` / `409` |
-| `POST` | `/carts/addItem` | `CLIENT` | body `{ productId, quantity }` | `204` |
+| `POST` | `/carts/addItem` | `CLIENT` | body `{ productId, quantity }` | `200` `CartResponseDTO` / `404` / `409` |
+| `PATCH` | `/carts/updateItem` | `CLIENT` | body `{ productId, quantity }` | `200` `CartResponseDTO` / `404` / `409` |
+| `DELETE` | `/carts/removeItem/:productId` | `CLIENT` | param `productId` | `200` `CartResponseDTO` / `404` |
+| `POST` | `/carts/clear` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
 | `GET` | `/carts/getByUserId` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
 
 - `productId`: requerido.
 - `quantity`: entero mayor a `0`.
 - Un usuario puede tener un solo carrito (`409` si ya existe).
 - `getByUserId` devuelve `404` si el usuario todavía no tiene carrito.
-- Pendiente de Fase 2: actualizar cantidad, eliminar ítem, vaciar carrito y devolver el carrito actualizado en `addItem`.
+- `addItem` verifica que el producto exista (`404`) y que la cantidad resultante no supere el stock (`409`); devuelve el carrito actualizado.
+- `updateItem` reemplaza la cantidad del ítem; producto fuera del carrito → `404`; cantidad mayor al stock → `409`; devuelve el carrito actualizado.
+- `removeItem` elimina el ítem indicado; si no está en el carrito → `404`; devuelve el carrito actualizado.
+- `clear` deja el carrito sin ítems (sin borrar el carrito) y devuelve `CartResponseDTO` vacío.
+- Los ítems del carrito incluyen `stock` actual del producto para que el front muestre disponibilidad.
+
+## Pedidos (`/orders`)
+
+| Método | Ruta | Auth | Entrada | Respuesta |
+|---|---|---|---|---|
+| `POST` | `/orders/checkout` | `CLIENT` | — | `201` `OrderResponseDTO` / `400` / `404` / `409` |
+| `GET` | `/orders/myOrders` | `CLIENT` | query: `page`, `limit` | `200` paginado de `OrderResponseDTO` |
+| `GET` | `/orders` | `ADMIN` | query: `page`, `limit`, `state` | `200` paginado de `OrderResponseDTO` |
+| `GET` | `/orders/getById/:id` | Autenticado (propio o `ADMIN`) | param `id` | `200` `OrderResponseDTO` / `404` |
+| `PATCH` | `/orders/updateState/:id` | `ADMIN` | param `id`, body `{ state }` | `200` `OrderResponseDTO` / `400` / `404` |
+
+Reglas de negocio:
+- `checkout` exige rol `CLIENT` y un carrito con al menos un ítem (`CartEmptyError` → `400`).
+- Valida producto y stock antes de crear el pedido (`404`/`409`); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`), crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio/subtotal, y vacía los ítems del carrito. Si falla el stock o cualquier paso, no se persiste nada.
+- El pedido nace en estado `PENDING`; `total` y `unitPrice` usan precios del producto al momento del checkout.
+- `myOrders` devuelve solo los pedidos del cliente autenticado.
+- `GET /orders` permite filtrar por `state` (`PENDING|ACCEPTED|READY|CANCELED|DELIVERED`); el listado se ordena por fecha descendente.
+- `getById` devuelve `404` si el pedido no existe o pertenece a otro cliente (no se revela existencia).
+- Transiciones válidas: `PENDING → ACCEPTED | CANCELED`; `ACCEPTED → READY | CANCELED`; `READY → DELIVERED | CANCELED`; `CANCELED` y `DELIVERED` son terminales. Cualquier otra transición → `400`.
+- Al pasar un pedido a `CANCELED` se repone el stock de sus ítems en la misma transacción. El estado `ACCEPTED` reemplaza al antiguo valor `ACEPTED` del enum Prisma.
 
 ## Seed de datos demo
 
@@ -220,7 +275,7 @@ El seed es idempotente y crea/actualiza:
 - Usuario admin: email `SEED_ADMIN_EMAIL` (default `admin@tienda.local`), rol `ADMIN`.
 - Usuario cliente: email `SEED_CLIENT_EMAIL` (default `cliente@tienda.local`), rol `CLIENT`.
 - 4 categorías: Notebooks, Celulares, Audio, Accesorios.
-- 8 productos de demo con IDs fijos (se actualizan si ya existen).
+- 8 productos de demo con IDs fijos y stock inicial (se actualizan si ya existen).
 
 Variables requeridas en `.dev.env` (no commitear credenciales):
 
@@ -242,6 +297,5 @@ pnpm --filter backend exec prisma db seed
 
 ## Próximas extensiones documentadas en el roadmap
 
-- Fase 2: completar carrito + stock + checkout/pedidos.
 - Fase 3: descuentos.
 - Fase 4: imágenes en storage externo (R2/Supabase/Cloudinary), manteniendo `imageUrl` como contrato.

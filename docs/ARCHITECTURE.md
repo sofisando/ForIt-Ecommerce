@@ -21,22 +21,22 @@ domain/src/                      @forit/domain — núcleo sin Express/Prisma
 └── index.ts                     Barrel público de entidades, errores, repos, services, utils, VOs
 
 apps/backend/src/
-├── index.ts                     Express: json, cookieParser, monta /products /categories /users /carts; puerto 3000
+├── index.ts                     Express: json, cookieParser, monta /products /categories /users /carts /orders; puerto 3000
 ├── application/
-│   ├── DTOs/                    DTOs de entrada/salida (product, user, category, cart, pagination)
-│   └── use-cases/               Casos de uso activos (product, user, category, cart) + tests colocados
+│   ├── DTOs/                    DTOs de entrada/salida (product, user, category, cart, order, pagination)
+│   └── use-cases/               Casos de uso activos (product, user, category, cart, order) + tests colocados
 ├── presentation/
 │   ├── controllers/             Reciben Request/Response, validan con zod, inyectan repos, llaman use cases; responden con response DTOs (mappers)
 │   │   └── middleware/          authMiddleware (cookie JWT → req.user), requireRole(rol...), errorHandler centralizado
-│   ├── validation/              Schemas zod por recurso (common, product, category, user, cart) + tests
+│   ├── validation/              Schemas zod por recurso (common, product, category, user, cart, order) + tests
 │   └── routes/                  Mapea método+path → authMiddleware/requireRole → controller
 ├── infra/
 │   ├── prisma/                  schema.prisma, migrations/, prisma.ts (cliente), seed.ts
 │   ├── generated/prisma/        Cliente generado por Prisma (ignorado por git)
-│   ├── repos/                   Implementaciones Prisma de repos + mocks en repos/mocks/
+│   ├── repos/                   Implementaciones Prisma de repos (product, cart, order) + mocks en repos/mocks/
 │   ├── mappers/                 toDomain / toPrisma / toResponseDTO (o toSummaryDTO) por entidad
 │   ├── services/                BcryptPasswordHasher, JwtTokenProvider + mocks
-│   └── container/               Instancias compartidas de repositorios (product, cart)
+│   └── container/               Instancias compartidas de repositorios (product, cart, order)
 ├── types/express.d.ts           Extiende Request con `user` (AuthenticatedUser)
 ├── index-test.ts                Script test:db
 └── dist/                        Build (ignorado por git)
@@ -53,9 +53,10 @@ apps/frontend/src/               React 19 + TS strict (nuevo; rama add_frontend)
 ├── features/
 │   ├── auth/                    AuthProvider, auth-context, use-auth, guards, api, schemas, routing, Login/Register
 │   ├── catalog/                 api, hooks (useProducts/useProduct/useCategories), ProductCard/Image/Filters/GridSkeleton, CatalogPage/ProductDetailPage
-│   ├── cart/                    api (create/addItem/getByUserId), hooks (useCart/useAddToCart), AddToCartButton, CartBadge, CartPage
+│   ├── cart/                    api (crear/agregar/actualizar/eliminar/vaciar/ver), hooks (useCart, mutaciones + checkout), AddToCartButton, CartBadge, CartPage editable
+│   ├── orders/                  api, hooks (useMyOrders/useAdminOrders/useUpdateOrderState), order-status, OrderItemsList, MyOrdersPage, AdminOrdersPage
 │   ├── account/                 api (update perfil/changePassword), schemas, ProfileForm, PasswordForm, AccountPage
-│   └── admin/                   dashboard, products (CRUD + form), categories (CRUD + dialog)
+│   └── admin/                   dashboard (productos/categorías/pedidos), products (CRUD + stock), categories (CRUD + dialog)
 ├── shared/
 │   ├── api/                     client.ts (fetch + ApiError + handler 401), types.ts (DTOs), query-keys.ts
 │   ├── lib/                     cn(), format (money/fecha/iniciales)
@@ -114,19 +115,20 @@ Respuesta: el controller devuelve JSON (o 204) con un response DTO plano (no la 
 - **Aliases backend:** `@app/*`, `@infra/*`, `@presentation/*` (tsconfig y vitest.config). Imports relativos a archivos compilados usan extensión `.js`.
 - **@forit/domain se consume compilado:** `main: dist/index.js`. Cambios en `domain/src` no se reflejan en backend hasta `pnpm --filter @forit/domain build`.
 - **Use cases viven en backend**, no en domain (los de `domain/src/use-cases` están comentados). `domain/src/index.ts` no exporta use-cases.
-- **Casos de uso con inyección manual:** cada use case recibe `{ repo }` y payload `{ actor, dto }`; no hay framework de DI. `infra/container/repositories.ts` solo cubre product y cart; user controller instancia sus repos/servicios.
+- **Casos de uso con inyección manual:** cada use case recibe `{ repo }` y payload `{ actor, dto }`; no hay framework de DI. `infra/container/repositories.ts` cubre product, cart y order; user/category controller instancian sus repos/servicios.
 - **Auth:** login setea cookie httpOnly `access_token` con JWT; `authMiddleware` verifica y setea `req.user = { userId, role }`. `requireRole(...roles)` rechaza temprano con 401/403 en rutas; además los use cases siguen validando `actor.role` como invariante (ADMIN para productos/categorías/gestión de usuarios; CLIENT para carrito).
 - **Entidades:** constructor con validaciones (ej. `Product.validateName`, `Email`, `DNI`, `Money`); setters como `changeName()`.
-- **Errores:** centralizados en `errorHandler` (`error.middleware.ts`): `ZodError` → 400 con `{ message: "Validation error", errors: [{ field, message }] }`; not found → 404; already exists → 409; `IncorrectPasswordError` → 401; `PasswordReuseError` → 400; `UnauthorizedError` (rol) → 403; JSON inválido → 400; desconocido → 500 (se loguea). Las rutas inexistentes responden 404 JSON.
+- **Errores:** centralizados en `errorHandler` (`error.middleware.ts`): `ZodError` → 400 con `{ message: "Validation error", errors: [{ field, message }] }`; not found (usuario/producto/categoría/carrito/ítem/pedido) → 404; already exists → 409; `InsufficientStockError` → 409; `CartEmptyError`/`InvalidOrderStateError`/`PasswordReuseError` → 400; `IncorrectPasswordError` → 401; `UnauthorizedError` (rol) → 403; JSON inválido → 400; desconocido → 500 (se loguea). Las rutas inexistentes responden 404 JSON.
 - **Validación (zod):** schemas en `presentation/validation/*.schema.ts`; cada controller hace `schema.parse(req.body | req.params | req.query)` y pasa el resultado tipado al use case. Validar en presentación evita acoplar `domain`/`application` a zod y devuelve 400 antes de tocar repos. Reglas HTTP (paginación, refinamientos de filtros, mensajes) viven en schemas; invariantes de negocio siguen en entidades/VOs/use cases.
 - **Paginación:** `Repository.getAll(filters, { skip, take })` en `domain/src/utils/types/repository.ts` devuelve `{ items, total }`. Query `page` (default 1), `limit` (default 20, max 100); DTOs `PaginationQueryDTO`/`PaginatedResponseDTO<T>` en `application/DTOs/pagination.dto.ts`; los controllers responden `{ items, total, page, limit }` con `items` mapeados a response DTO. Repos Prisma usan `findMany` + `count` con `orderBy` estable.
-- **Modelo Prisma:** User (role ADMIN/CLIENT, passwordHash), Product (price Decimal 10,2), Category, Variant, Discount (PERCENTAGE/FIXED_AMOUNT), Cart 1-1 User, CartItem (unique cartId+productId), Order/OrderItem (snapshot Json). `Stock` está comentado.
-- **Entidades/dominio sin cablear al backend:** Discount, Order, Stock, Variant existen en dominio/schema, pero no tienen repos/use cases/controllers/routes en backend todavía.
-- **Test files legacy:** varios tests de cart están comentados (se conservan como baseline; Vitest los marca como suite vacía). `vitest.config.ts` excluye `dist/**`; `tsconfig.json` excluye `src/**/*.test.ts` del build.
+- **Modelo Prisma:** User (role ADMIN/CLIENT, passwordHash), Product (price Decimal 10,2, stock Int default 0), Category, Variant, Discount (PERCENTAGE/FIXED_AMOUNT), Cart 1-1 User, CartItem (unique cartId+productId), Order (state OrderState default PENDING, índices userId/date), OrderItem (snapshot Json, índice orderId). `OrderState` = `PENDING|ACCEPTED|READY|CANCELED|DELIVERED`. `Stock` (variantes/sucursales) sigue comentado.
+- **Pedidos (Fase 2):** `OrderRepositoryPrisma.createFromCart` ejecuta en `$transaction` el descuento condicional de stock por producto (`updateMany where stock >= quantity` → si count 0 lanza `InsufficientStockError`), crea `Order` + `OrderItem` con snapshot y vacía los ítems del carrito. `updateState` carga el pedido, aplica transiciones del dominio (`Order.changeState`) y repone stock si pasa a `CANCELED`. Los errores de dominio revierten la transacción.
+- **Entidades/dominio sin cablear al backend:** Discount, Stock y Variant existen en dominio/schema, pero no tienen repos/use cases/controllers/routes en backend todavía. Order/OrderItem sí están cableados.
+- **Tests backend:** `pnpm --filter backend test` corre las 24 suites activas (82 tests). Las 8 suites legacy vacías de carrito se eliminaron el 2026-12-23. `vitest.config.ts` excluye `dist/**`; `tsconfig.json` excluye `src/**/*.test.ts` del build.
 - **Prisma:** cliente generado en `src/infra/generated/prisma` (ignorado). Migraciones en `src/infra/prisma/migrations`. Docker usa `forit_migrator` para `migrate deploy` y `forit_app` para el backend; `studio` usa `forit_admin` en 127.0.0.1:5555.
 - **Seed:** `src/infra/prisma/seed.ts` (idempotente) crea admin/cliente demo, categorías y productos. Requiere `SEED_ADMIN_PASSWORD` y `SEED_CLIENT_PASSWORD` (emails con default `admin@tienda.local` / `cliente@tienda.local`); comando `pnpm --filter backend seed` o `prisma db seed`. Detalle en `docs/API.md`.
-- **Frontend nuevo (2026-12-20, polish 2026-12-23):** plantilla de ecommerce genérica configurable con `VITE_STORE_NAME` (default `Mi Tienda`), sin marca/curso ni copy de tecnología fija; home con secciones de productos por categoría, navbar con buscador, dropdown de categorías y páginas placeholder `/ofertas` y `/cupones`; auth con panel lateral animado según `/login` o `/registro`. Rutas en minúscula con layouts anidados (`/`, `/productos/:id`, `/ofertas`, `/cupones`, `/login`, `/registro`, `/carrito`, `/mi-cuenta`, `/admin`, `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id/editar`, `/admin/categorias`, `/sin-permiso`, 404). `AuthProvider` hidrata una sola vez con `GET /users/me` (200 auth, 401 anónimo, 5xx/red error con reintento) y registra `setUnauthorizedHandler` en `shared/api/client.ts`: 401 limpia sesión/cache y va a `/login?from=...`; 403 muestra `/sin-permiso` sin logout; las llamadas de auth usan `skipAuthRedirect`. Sin Redux ni contextos de carrito/filtros: TanStack Query para servidor, `searchParams` para filtros/paginación. Carrito: 404 de `getByUserId` = vacío; alta on demand (`create` tolerando 409 + `addItem`); sin update/remove/clear porque el backend no los tiene. Seguridad: cookie httpOnly (token nunca en JS), sin localStorage, sin `dangerouslySetInnerHTML`/TinyMCE; `imageUrl` solo http/https o vacío con fallback. Guards solo UX; el backend sigue siendo autoridad. El legacy quedó en `legacy/frontend-legacy/` (ignorado) y `npm install` del frontend corre dentro de `apps/frontend` con lockfile propio (raíz sin `workspaces`, pnpm workspace limitado a `domain` + `apps/backend`). Ver `docs/API.md`, `docs/implementacion.md` y `docs/CURRENT_TASK.md`.
-- **Tests del frontend:** Vitest + jsdom + Testing Library con `fetch` mockeado (`vi.stubGlobal`): `routing.test.ts`, `shared/api/client.test.ts`, `app/routes.test.tsx`, `features/auth/schemas.test.ts`, `features/admin/products/schemas.test.ts`. No hay e2e ni CI.
+- **Frontend nuevo (2026-12-20, polish + Fase 2 2026-12-23):** plantilla de ecommerce genérica configurable con `VITE_STORE_NAME` (default `Mi Tienda`), sin marca/curso ni copy de tecnología fija; home con secciones de productos por categoría, navbar con buscador, dropdown de categorías y páginas placeholder `/ofertas` y `/cupones`; auth con panel lateral animado según `/login` o `/registro`. Rutas en minúscula con layouts anidados (`/`, `/productos/:id`, `/ofertas`, `/cupones`, `/login`, `/registro`, `/carrito`, `/mi-cuenta`, `/mis-pedidos`, `/admin`, `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id/editar`, `/admin/categorias`, `/admin/pedidos`, `/sin-permiso`, 404). `AuthProvider` hidrata una sola vez con `GET /users/me` (200 auth, 401 anónimo, 5xx/red error con reintento) y registra `setUnauthorizedHandler` en `shared/api/client.ts`: 401 limpia sesión/cache y va a `/login?from=...`; 403 muestra `/sin-permiso` sin logout; las llamadas de auth usan `skipAuthRedirect`. Sin Redux ni contextos de carrito/filtros: TanStack Query para servidor, `searchParams` para filtros/paginación. Carrito server-side: 404 de `getByUserId` = vacío; alta on demand (`create` tolerando 409 + `addItem`); cantidades editables, eliminar, vaciar y checkout devuelven/actualizan el carrito cacheado (`queryKeys.cart`); stock visible y validado en UI (backend autoridad). `features/orders` cubre `POST /orders/checkout`, `GET /orders/myOrders` (CLIENT), `GET /orders` + `PATCH /orders/updateState/:id` (ADMIN) con filtro de estado/paginación en URL y transiciones válidas; checkout redirige a `/mis-pedidos`. Seguridad: cookie httpOnly (token nunca en JS), sin localStorage, sin `dangerouslySetInnerHTML`/TinyMCE; `imageUrl` solo http/https o vacío con fallback. Guards solo UX; el backend sigue siendo autoridad. El legacy quedó en `legacy/frontend-legacy/` (ignorado) y `npm install` del frontend corre dentro de `apps/frontend` con lockfile propio (raíz sin `workspaces`, pnpm workspace limitado a `domain` + `apps/backend`). Ver `docs/API.md`, `docs/implementacion.md` y `docs/CURRENT_TASK.md`.
+- **Tests del frontend:** Vitest + jsdom + Testing Library con `fetch` mockeado (`vi.stubGlobal`): `routing.test.ts`, `shared/api/client.test.ts`, `app/routes.test.tsx`, `features/auth/schemas.test.ts`, `features/admin/products/schemas.test.ts`, `features/orders/order-status.test.ts` (34 tests). No hay e2e ni CI.
 - No hay tests e2e ni CI de pruebas; verificación funcional manual.
 
 ## Endpoints actuales (montados en index.ts)
@@ -136,9 +138,10 @@ Respuesta: el controller devuelve JSON (o 204) con un response DTO plano (no la 
 | `/products` | `GET /`, `GET /getById/:id` | `POST /create`, `PATCH /update/:id`, `DELETE /delete/:id` |
 | `/categories` | `GET /`, `GET /getById/:id` | `POST /create`, `PATCH /update/:id`, `DELETE /delete/:id` |
 | `/users` | `POST /register`, `POST /login`, `POST /logout` | `GET /me` (autenticado); `GET /`, `GET /getById/:id`, `DELETE /delete/:id` (ADMIN); `PATCH /update/:id` (propio o ADMIN); `PATCH /changePassword` (propio) |
-| `/carts` | — | `GET /` (ADMIN); `POST /create`, `POST /addItem`, `GET /getByUserId` (CLIENT) |
+| `/carts` | — | `GET /` (ADMIN); `POST /create`, `POST /addItem`, `PATCH /updateItem`, `DELETE /removeItem/:productId`, `POST /clear`, `GET /getByUserId` (CLIENT) |
+| `/orders` | — | `POST /checkout`, `GET /myOrders` (CLIENT); `GET /` (ADMIN, filtro `state`); `GET /getById/:id` (propio o ADMIN); `PATCH /updateState/:id` (ADMIN) |
 
-Notas de contrato: respuestas planas vía DTOs (`ProductResponseDTO`, `CategoryResponseDTO`, `UserResponseDTO = { id, name, email, role }`, `CartSummaryResponseDTO`, `CartResponseDTO`). Los listados devuelven el envelope paginado `{ items, total, page, limit }` (`page=1`, `limit=20`, máximo `100`). Ver detalle de endpoints, validaciones y errores en `docs/API.md`.
+Notas de contrato: respuestas planas vía DTOs (`ProductResponseDTO` con `stock`, `CategoryResponseDTO`, `UserResponseDTO = { id, name, email, role }`, `CartSummaryResponseDTO`, `CartResponseDTO` con `stock` por ítem, `OrderResponseDTO`). Los listados devuelven el envelope paginado `{ items, total, page, limit }` (`page=1`, `limit=20`, máximo `100`). Ver detalle de endpoints, validaciones y errores en `docs/API.md`.
 
 ## Comandos y entorno
 

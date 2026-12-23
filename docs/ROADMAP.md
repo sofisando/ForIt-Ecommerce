@@ -10,7 +10,7 @@ El detalle de bugs/pendientes concretos vive en `docs/implementacion.md`; el est
 - **No agregar dependencias sin consultar** (backend y frontend).
 - **No usar MinIO.** El objetivo es desplegar en servicios gratuitos; MinIO es self-hosted y necesita servidor + disco persistente. Alternativas de storage a evaluar más adelante (R2/Supabase/Cloudinary).
 - **Mantenibilidad > velocidad.** Casos de uso chicos, contratos claros, tests donde aportan, sin abstracciones innecesarias.
-- **Cambios locales protegidos.** El frontend nuevo está trackeado en la rama `add_frontend` (commits locales, push pendiente); no commitear ni borrar cambios nuevos sin pedido explícito. El legacy en `legacy/frontend-legacy/` sigue ignorado por git.
+- **Cambios locales protegidos.** El frontend nuevo está trackeado en la rama `add_frontend` (pusheada a `origin` el 2026-12-23); no commitear ni borrar cambios nuevos sin pedido explícito. El legacy en `legacy/frontend-legacy/` sigue ignorado por git.
 - **Desarrollo local; Docker para producción/pruebas de integración (2026-12-19).** El día a día usa PostgreSQL local (`for_it`, usuario `sofi`) + backend/frontend locales. Docker (PostgreSQL 17, roles `forit_*`, imágenes) se retoma recién cuando se quiera probar como producción; no se reconstruyen imágenes en cada cambio.
 
 ## Estilo de acompañamiento esperado
@@ -56,7 +56,7 @@ Objetivo: que la API tenga un contrato limpio y consistente antes de que el fron
 
 ### Fase 1 — Frontend base (cascarón nuevo)
 
-> Estado (2026-12-23): **implementado en código** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`) + polish como plantilla genérica: marca configurable `VITE_STORE_NAME` (default `Mi Tienda`), navbar con buscador/dropdown de categorías, placeholders `/ofertas` y `/cupones`, home con secciones por categoría y panel animado en login/registro. Lint + 26 tests + build OK. Falta prueba manual en navegador contra backend local/seed y push de la rama `add_frontend`. Ver `docs/CURRENT_TASK.md`.
+> Estado (2026-12-23): **implementado y probado** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`) + polish como plantilla genérica: marca configurable `VITE_STORE_NAME` (default `Mi Tienda`), navbar con buscador/dropdown de categorías, placeholders `/ofertas` y `/cupones`, home con secciones por categoría y panel animado en login/registro. Lint + tests + build OK; rama `add_frontend` pusheada a `origin`. Ver `docs/CURRENT_TASK.md`.
 
 Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 
@@ -69,21 +69,23 @@ Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 - [x] **1.7 Tests mínimos**: matriz de acceso, redirects por rol, flujo login ADMIN, cliente API 401/403, schemas de auth/producto.
 - [x] **1.8 Carrito y cuenta (adelanto Fase 2 solo con backend actual)**: carrito server-side crear/agregar/ver y mi cuenta (datos + contraseña), dentro de las limitaciones del backend.
 
-**Criterio de salida:** auth + catálogo + admin funcionan contra la API estable, sin workarounds de normalización. **Estado:** código y verificación estática/unit pasados; prueba manual en navegador contra backend local pendiente.
+**Criterio de salida:** auth + catálogo + admin funcionan contra la API estable, sin workarounds de normalización. **Estado:** código, verificación estática/unit y prueba manual en navegador contra backend local completados.
 
 ### Fase 2 — Carrito, stock y checkout (slice vertical)
 
+> Estado (2026-12-23): **implementado, verificado y probado en navegador** (build dominio/backend, 82 tests backend en 24 archivos, smoke funcional de API local con carrito/stock/checkout/transiciones/cancelación, lint + 34 tests + build frontend). Migración `20261223120000_fase2_cart_stock_orders` aplicada en PostgreSQL local y seed reejecutado; rama `add_frontend` pusheada a `origin`. Docker/migración en Docker quedan pospuestos hasta retomar integración/producción. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
+
 Backend:
-- [ ] **2.1 Completar carrito**: actualizar cantidad, eliminar ítem, vaciar; `addItem` devuelve el carrito actualizado; corregir precios (`Money.toNumber()`).
-- [ ] **2.2 Definir stock** (ver decisiones): recomendación inicial **stock a nivel producto**; variantes en fase aparte.
-- [ ] **2.3 Checkout/Orders**: creación transaccional desde el carrito con snapshot de nombre/precio, descuento de stock y estados de pedido.
-- [ ] **2.4 Endpoints de pedidos**: cliente ve los propios; admin ve todos y cambia estado.
+- [x] **2.1 Completar carrito**: actualizar cantidad, eliminar ítem, vaciar; `addItem` devuelve el carrito actualizado; corregir precios (`Money.toNumber()`).
+- [x] **2.2 Definir stock** (ver decisiones): **stock a nivel producto** implementado (`Product.stock`); variantes en fase aparte.
+- [x] **2.3 Checkout/Orders**: creación transaccional desde el carrito con snapshot de nombre/precio, descuento de stock y estados de pedido.
+- [x] **2.4 Endpoints de pedidos**: cliente ve los propios; admin ve todos y cambia estado.
 
 Frontend:
-- [ ] **2.5 Carrito real contra backend** (reemplazar localStorage).
-- [ ] **2.6 Checkout + “mis pedidos” + admin de pedidos.**
+- [x] **2.5 Carrito real contra backend** (reemplazar localStorage).
+- [x] **2.6 Checkout + “mis pedidos” + admin de pedidos.**
 
-**Criterio de salida:** compra end-to-end con stock y pedido persistido.
+**Criterio de salida:** compra end-to-end con stock y pedido persistido. **Estado:** cumplido; prueba manual en navegador realizada por la usuaria (2026-12-23).
 
 ### Fase 3 — Descuentos
 
@@ -112,6 +114,7 @@ Frontend:
 
 - **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` legacy quedó archivado en `legacy/frontend-legacy/` (ignorado por git) como referencia local.
 - **Frontend nuevo (2026-12-20):** reescritura desde cero con React 19 + TS strict + Vite 6 + Router 7 + TanStack Query 5 + react-hook-form + zod 4 + Tailwind 4 con tokens propios + Radix + sonner + lucide-react; tests con Vitest + Testing Library. Rutas en minúscula con layouts anidados; carrito server-side; filtros en URL; sin Redux ni contextos de carrito/filtros; sin TinyMCE ni HTML crudo.
+- **Fase 2 (2026-12-23):** stock a nivel producto (`Product.stock`), carrito completo (`addItem`/`updateItem`/`removeItem`/`clear` devuelven `CartResponseDTO`), checkout transaccional con snapshot y descuento condicional de stock, pedidos con estados `PENDING/ACCEPTED/READY/CANCELED/DELIVERED` y reposición de stock al cancelar; enum Prisma `ACEPTED` renombrado a `ACCEPTED`. Frontend con carrito editable, checkout, `/mis-pedidos` y `/admin/pedidos`. Ver `docs/API.md`.
 - **Plantilla genérica (2026-12-23):** la tienda no usa marca ForIt fija: `VITE_STORE_NAME` con default `Mi Tienda`; seed y copys genéricos. Home con secciones por categoría, dropdown de categorías en navbar, `/ofertas` y `/cupones` como placeholders hasta que backend implemente descuentos. Login/registro conservan animación de panel deslizante por ruta.
 - **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
 - **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
@@ -122,17 +125,16 @@ Frontend:
 
 ## Decisiones pendientes (condicionan el orden)
 
-1. **Stock**: ¿producto simple o variantes? Recomendación: producto simple primero; variantes solo si hay talles/colores reales.
+1. **Stock (resuelto 2026-12-23):** stock a nivel producto (`Product.stock`, entero `>= 0`); variantes quedan para Fase 5 si hacen falta talles/colores reales.
 2. **Descuentos**: alcance, tipos y reglas de acumulación.
 3. **Prueba manual del frontend nuevo** contra backend local y push de la rama `add_frontend` (commits locales hechos; `git push -u origin add_frontend` pendiente).
 4. **Deploy gratuito**: proveedor de frontend, backend, DB y storage (definir antes de Fase 4).
 
 ## Primer paso concreto (recomendado)
 
-1. Fases **0.1–0.6** y **1** (frontend nuevo) implementadas; build/lint/tests del frontend OK.
-2. Probar manualmente el frontend nuevo contra el backend local con usuarios demo y cerrar la decisión de commit.
-3. Docker/roles/PostgreSQL 17: retomar recién para pruebas de integración o antes de desplegar.
-4. Fase **2**: completar carrito (update/remove/clear) + stock + checkout/pedidos.
+1. Fases **0.1–0.6**, **1** (frontend nuevo) y **2** (carrito + stock + checkout/pedidos) implementadas, verificadas y probadas en navegador; `add_frontend` pusheada a `origin`.
+2. Seguir con features en local: Fase **3** (descuentos/cupones) o Fase **0.7** (test de integración con DB) según prioridad.
+3. Docker/roles/PostgreSQL 17 y migraciones en Docker: pospuestos mientras se sigan haciendo cambios; retomar para integración/producción o antes de desplegar.
 
 ## Reglas para no descarrilar
 

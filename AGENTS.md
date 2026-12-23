@@ -43,7 +43,7 @@ No leer documentación de forma indiscriminada.
 ## Verificación (no confundir)
 - **Tipos/build backend:** `pnpm --filter backend build`.
 - **Tipos dominio:** `pnpm --filter @forit/domain build`.
-- **Tests backend:** `pnpm --filter backend test` (hay tests reales y otros comentados/legacy; no asumir que todo está cubierto).
+- **Tests backend:** `pnpm --filter backend test` (suite completa activa; no hay e2e ni integración con DB real; no asumir que todo está cubierto).
 - **Frontend:** `cd apps/frontend && npm run build` (tipos + Vite), `npm run lint`, `npm run test` (Vitest + Testing Library con fetch mockeado).
 - **Prueba funcional:** manual contra la API/Docker o frontend en navegador; no hay suite e2e.
 - Antes de ejecutar una verificación, revisar `docs/cuidados_compu.md`.
