@@ -15,10 +15,13 @@ import {
 import { OrderMapper } from "@infra/mappers/order.mapper.js";
 import { Decimal } from "@infra/generated/prisma/internal/prismaNamespace.js";
 
+const orderInclude = {
+  items: true,
+  user: { select: { name: true, email: true } },
+} as const;
+
 type OrderWithItems = Prisma.OrderGetPayload<{
-  include: {
-    items: true;
-  };
+  include: typeof orderInclude;
 }>;
 
 export class OrderRepositoryPrisma implements OrderRepository {
@@ -45,7 +48,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
   async getById(id: string): Promise<Order | null> {
     const result = await this.db.order.findUnique({
       where: { id },
-      include: { items: true },
+      include: orderInclude,
     });
 
     if (!result) return null;
@@ -63,7 +66,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
         orderBy: [{ date: "desc" }, { id: "desc" }],
         skip,
         take,
-        include: { items: true },
+        include: orderInclude,
       }),
       this.db.order.count({ where: filters }),
     ]);
@@ -151,7 +154,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
 
       const created: OrderWithItems = await tx.order.findUniqueOrThrow({
         where: { id: order.id },
-        include: { items: true },
+        include: orderInclude,
       });
 
       return OrderMapper.toDomain(created);
@@ -162,7 +165,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
     return this.db.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({
         where: { id },
-        include: { items: true },
+        include: orderInclude,
       });
 
       if (!existing) {

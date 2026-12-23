@@ -21,6 +21,8 @@ export interface OrderItemResponseDTO {
 export interface OrderResponseDTO {
   id: string;
   userId: string;
+  customerName: string;
+  customerEmail: string;
   state: OrderState;
   total: number;
   date: Date;

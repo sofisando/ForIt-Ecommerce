@@ -206,4 +206,47 @@ describe("checkout and orders", () => {
       ),
     ).rejects.toThrow(OrderNotFoundError);
   });
+
+  test("lets clients read their own orders and admins read any order", async () => {
+    const order = new Order({
+      id: "order-1",
+      userId: "user-1",
+      products: [
+        {
+          productId: "p1",
+          name: "Producto",
+          imageUrl: "",
+          price: 10,
+          quantity: 1,
+          subtotal: 10,
+        },
+      ],
+      branchId: null,
+      total: 10,
+      state: OrderState.PENDING,
+      date: new Date(),
+      customer: { name: "Cliente", email: "cliente@tienda.local" },
+    });
+    const orderRepository = makeOrderRepository(undefined, order);
+
+    await expect(
+      getOrderById({ orderRepository }, { actor: client, id: "order-1" }),
+    ).resolves.toBe(order);
+
+    await expect(
+      getOrderById(
+        { orderRepository },
+        { actor: { userId: "admin-1", role: UserRole.ADMIN }, id: "order-1" },
+      ),
+    ).resolves.toBe(order);
+  });
+
+  test("returns OrderNotFound for missing orders", async () => {
+    await expect(
+      getOrderById(
+        { orderRepository: makeOrderRepository(undefined) },
+        { actor: client, id: "missing" },
+      ),
+    ).rejects.toThrow(OrderNotFoundError);
+  });
 });

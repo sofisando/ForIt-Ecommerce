@@ -9,6 +9,7 @@ import { Prisma } from "@infra/generated/prisma/client.js";
 type PrismaOrderWithItems = Prisma.OrderGetPayload<{
   include: {
     items: true;
+    user: { select: { name: true; email: true } };
   };
 }>;
 
@@ -48,6 +49,9 @@ export class OrderMapper {
       total: prismaOrder.total.toNumber(),
       state: prismaOrder.state as OrderState,
       date: prismaOrder.date,
+      customer: prismaOrder.user
+        ? { name: prismaOrder.user.name, email: prismaOrder.user.email }
+        : undefined,
     });
   }
 
@@ -55,6 +59,8 @@ export class OrderMapper {
     return {
       id: order.id,
       userId: order.userId,
+      customerName: order.customer?.name ?? "",
+      customerEmail: order.customer?.email ?? "",
       state: order.state,
       total: order.total,
       date: order.date,

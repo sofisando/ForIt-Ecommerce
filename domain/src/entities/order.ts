@@ -41,6 +41,11 @@ export const OrderState = {
 export type OrderState =
   typeof OrderState[keyof typeof OrderState];
 
+export interface OrderCustomer {
+  name: string;
+  email: string;
+}
+
 const allowedTransitions: Record<OrderState, OrderState[]> = {
   PENDING: [OrderState.ACCEPTED, OrderState.CANCELED],
   ACCEPTED: [OrderState.READY, OrderState.CANCELED],
@@ -58,6 +63,7 @@ export class Order extends Entity {
     total: number;
     state: OrderState;
     date: Date;
+    customer?: OrderCustomer | undefined;
   }) {
     super(params.id);
 
@@ -71,6 +77,7 @@ export class Order extends Entity {
     this.total = params.total;
     this.state = params.state;
     this.date = params.date;
+    this.customer = params.customer;
   }
 
   public readonly userId: string;
@@ -79,6 +86,7 @@ export class Order extends Entity {
   public readonly total: number;
   public state: OrderState;
   public readonly date: Date;
+  public readonly customer: OrderCustomer | undefined;
 
   changeState(nextState: OrderState): void {
     if (!allowedTransitions[this.state].includes(nextState)) {
