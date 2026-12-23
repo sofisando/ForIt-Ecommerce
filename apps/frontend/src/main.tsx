@@ -17,7 +17,25 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      <Toaster position="bottom-right" richColors closeButton />
+      <Toaster
+        position="top-right"
+        richColors
+        closeButton
+        expand
+        offset={{ top: 20, right: 20 }}
+        toastOptions={{
+          style: {
+            width: "min(440px, calc(100vw - 2rem))",
+            padding: "16px 18px",
+            fontSize: "15px",
+            borderRadius: "14px",
+          },
+          classNames: {
+            title: "text-base font-semibold",
+            description: "text-sm",
+          },
+        }}
+      />
     </QueryClientProvider>
   </StrictMode>,
 );
