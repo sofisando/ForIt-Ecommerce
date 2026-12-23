@@ -1,9 +1,12 @@
 import { ClipboardList } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { getErrorMessage } from "@/shared/api/client";
+import type { OrderState } from "@/shared/api/types";
 import { formatDate, formatMoney } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ErrorState } from "@/shared/ui/error-state";
 import { Pagination } from "@/shared/ui/pagination";
@@ -31,6 +34,7 @@ const PAGE_SIZE = 10;
 
 export function AdminOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
   const updateState = useUpdateOrderState();
 
   const pageParam = Number(searchParams.get("page") ?? "1");
@@ -41,6 +45,26 @@ export function AdminOrdersPage() {
   const ordersQuery = useAdminOrders({ page, limit: PAGE_SIZE, state });
   const orders = ordersQuery.data?.items ?? [];
   const total = ordersQuery.data?.total ?? 0;
+
+  const requestStateChange = (id: string, nextState: OrderState) => {
+    if (nextState === "CANCELED") {
+      setPendingCancelId(id);
+      return;
+    }
+
+    updateState.mutate({ id, state: nextState });
+  };
+
+  const confirmCancel = () => {
+    if (!pendingCancelId) return;
+
+    updateState.mutate(
+      { id: pendingCancelId, state: "CANCELED" },
+      {
+        onSettled: () => setPendingCancelId(null),
+      },
+    );
+  };
 
   const updateParams = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams(searchParams);
@@ -147,6 +171,7 @@ export function AdminOrdersPage() {
                   <TableHeaderCell className="text-right">Total</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell className="w-48">Cambiar estado</TableHeaderCell>
+                  <TableHeaderCell className="w-28">Detalle</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -159,15 +184,23 @@ export function AdminOrdersPage() {
                   return (
                     <TableRow key={order.id}>
                       <TableCell>
-                        <p className="font-medium text-ink-900">
+                        <Link
+                          to={`/admin/pedidos/${order.id}`}
+                          className="font-medium text-ink-900 hover:text-brand-700 hover:underline"
+                        >
                           #{order.id.slice(0, 8)}
-                        </p>
+                        </Link>
                         <p className="text-xs text-ink-500">
                           {formatDate(order.date)}
                         </p>
                       </TableCell>
-                      <TableCell className="text-xs text-ink-600">
-                        {order.userId.slice(0, 8)}…
+                      <TableCell>
+                        <p className="max-w-40 truncate text-xs font-medium text-ink-700">
+                          {order.customerName || order.userId.slice(0, 8)}
+                        </p>
+                        <p className="max-w-40 truncate text-xs text-ink-500">
+                          {order.customerEmail || "—"}
+                        </p>
                       </TableCell>
                       <TableCell>
                         <p
@@ -195,10 +228,10 @@ export function AdminOrdersPage() {
                           disabled={isUpdating || nextStates.length === 0}
                           aria-label={`Cambiar estado del pedido ${order.id}`}
                           onChange={(event) =>
-                            updateState.mutate({
-                              id: order.id,
-                              state: event.target.value as typeof order.state,
-                            })
+                            requestStateChange(
+                              order.id,
+                              event.target.value as OrderState,
+                            )
                           }
                         >
                           <option value={order.state} disabled>
@@ -210,6 +243,13 @@ export function AdminOrdersPage() {
                             </option>
                           ))}
                         </Select>
+                      </TableCell>
+                      <TableCell>
+                        <Button asChild variant="ghost" size="sm">
+                          <Link to={`/admin/pedidos/${order.id}`}>
+                            Ver detalle
+                          </Link>
+                        </Button>
                       </TableCell>
                     </TableRow>
                   );
@@ -232,12 +272,15 @@ export function AdminOrdersPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-ink-900">
+                      <Link
+                        to={`/admin/pedidos/${order.id}`}
+                        className="text-sm font-semibold text-ink-900 hover:text-brand-700 hover:underline"
+                      >
                         Pedido #{order.id.slice(0, 8)}
-                      </p>
+                      </Link>
                       <p className="text-xs text-ink-500">
-                        {formatDate(order.date)} · Cliente{" "}
-                        {order.userId.slice(0, 8)}…
+                        {formatDate(order.date)} ·{" "}
+                        {order.customerName || `Cliente ${order.userId.slice(0, 8)}`}
                       </p>
                     </div>
                     <Badge variant={ORDER_STATE_BADGE[order.state]}>
@@ -276,6 +319,14 @@ export function AdminOrdersPage() {
                       </Select>
                     </div>
                   </div>
+
+                  <div className="mt-3 flex justify-end">
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={`/admin/pedidos/${order.id}`}>
+                        Ver detalle
+                      </Link>
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -293,6 +344,22 @@ export function AdminOrdersPage() {
           />
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingCancelId)}
+        onOpenChange={(open) => {
+          if (!open && !updateState.isPending) setPendingCancelId(null);
+        }}
+        title="¿Cancelar el pedido?"
+        description={
+          pendingCancelId
+            ? `El pedido #${pendingCancelId.slice(0, 8)} se va a cancelar y se repondrá el stock de sus productos. Esta acción es irreversible: un pedido cancelado no puede volver a otro estado.`
+            : ""
+        }
+        confirmLabel="Sí, cancelar pedido"
+        isPending={updateState.isPending}
+        onConfirm={confirmCancel}
+      />
     </div>
   );
 }

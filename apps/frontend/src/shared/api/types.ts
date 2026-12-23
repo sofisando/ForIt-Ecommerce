@@ -68,6 +68,8 @@ export interface OrderItem {
 export interface Order {
   id: string;
   userId: string;
+  customerName: string;
+  customerEmail: string;
   state: OrderState;
   total: number;
   date: string;

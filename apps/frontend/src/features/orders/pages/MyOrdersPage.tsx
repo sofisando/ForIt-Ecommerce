@@ -84,8 +84,13 @@ export function MyOrdersPage() {
                     </span>
                   </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
                   <OrderItemsList items={order.items} />
+                  <div className="flex justify-end">
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={`/mis-pedidos/${order.id}`}>Ver detalle</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}

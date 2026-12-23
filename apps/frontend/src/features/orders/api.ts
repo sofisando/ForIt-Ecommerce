@@ -33,6 +33,10 @@ export function getAdminOrders(
   return api.get<Paginated<Order>>(`/orders${buildQuery(filters)}`);
 }
 
+export function getOrderById(id: string): Promise<Order> {
+  return api.get<Order>(`/orders/getById/${encodeURIComponent(id)}`);
+}
+
 export function updateOrderState(
   id: string,
   state: OrderState,

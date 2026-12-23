@@ -18,6 +18,26 @@ const ADMIN = {
   role: "ADMIN" as const,
 };
 
+const ORDER = {
+  id: "order-12345678",
+  userId: CLIENT.id,
+  customerName: CLIENT.name,
+  customerEmail: CLIENT.email,
+  state: "PENDING" as const,
+  total: 1299.99,
+  date: "2026-12-23T12:00:00.000Z",
+  items: [
+    {
+      productId: "p1",
+      name: "Producto Demo",
+      imageUrl: "",
+      unitPrice: 1299.99,
+      quantity: 1,
+      subtotal: 1299.99,
+    },
+  ],
+};
+
 function json(status: number, body?: unknown) {
   return {
     ok: status >= 200 && status < 300,
@@ -58,6 +78,16 @@ function setupFetch({ me, loginAs }: MockOptions) {
     }
     if (path.endsWith("/products")) return json(200, emptyPage());
     if (path.endsWith("/categories")) return json(200, emptyPage(100));
+    if (path.includes("/orders/updateState/") && method === "PATCH") {
+      const body =
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as { state?: string })
+          : {};
+      return json(200, { ...ORDER, state: body.state ?? ORDER.state });
+    }
+    if (path.includes("/orders/getById/")) {
+      return json(200, ORDER);
+    }
     if (path.endsWith("/orders/myOrders") || path.endsWith("/orders")) {
       return json(200, emptyPage());
     }
@@ -206,6 +236,78 @@ describe("rutas y control de acceso", () => {
       }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/sin-permiso");
+  });
+
+  it("CLIENT puede ver el detalle de su pedido", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    renderAt(`/mis-pedidos/${ORDER.id}`);
+
+    expect(
+      await screen.findByRole("heading", { name: /pedido #order-12/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Producto Demo")).toBeInTheDocument();
+    expect(screen.getByText(/volver a mis pedidos/i)).toBeInTheDocument();
+  });
+
+  it("ADMIN puede ver el detalle de un pedido", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    renderAt(`/admin/pedidos/${ORDER.id}`);
+
+    expect(
+      await screen.findByRole("heading", { name: /pedido #order-12/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Cliente Demo")).toBeInTheDocument();
+    expect(screen.getByText("cliente@tienda.local")).toBeInTheDocument();
+    expect(screen.getByText("Producto Demo")).toBeInTheDocument();
+  });
+
+  it("CLIENT en /admin/pedidos/:id va a /sin-permiso", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    const router = renderAt(`/admin/pedidos/${ORDER.id}`);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /no tenés permiso para entrar acá/i,
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sin-permiso");
+  });
+
+  it("ADMIN debe confirmar antes de cancelar un pedido", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    renderAt(`/admin/pedidos/${ORDER.id}`);
+
+    const select = await screen.findByLabelText(
+      `Cambiar estado del pedido ${ORDER.id}`,
+    );
+    const patchCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([, init]) => init?.method === "PATCH",
+      );
+
+    fireEvent.change(select, { target: { value: "CANCELED" } });
+
+    expect(
+      screen.getByRole("heading", { name: /¿cancelar el pedido\?/i }),
+    ).toBeInTheDocument();
+    expect(patchCalls()).toHaveLength(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /sí, cancelar pedido/i }),
+    );
+
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    expect(String(patchCalls()[0]?.[0])).toContain(
+      `/orders/updateState/${ORDER.id}`,
+    );
   });
 
   it("un 500 en /users/me muestra error con reintento y no redirige", async () => {

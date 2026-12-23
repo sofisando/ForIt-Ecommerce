@@ -4,6 +4,7 @@ export const queryKeys = {
   me: ["me"] as const,
   cart: ["cart"] as const,
   myOrders: (filters: OrderFilters) => ["orders", "my", filters] as const,
+  order: (id: string) => ["orders", "detail", id] as const,
   adminOrders: (filters: OrderFilters) =>
     ["admin", "orders", filters] as const,
   products: (filters: ProductFilters) => ["products", filters] as const,

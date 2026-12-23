@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  ClipboardList,
   Menu,
   Search,
   ShoppingBag,
@@ -196,6 +197,11 @@ export function PublicLayout() {
             <NavLink to="/cupones" className={navLinkClass}>
               Cupones
             </NavLink>
+            {user?.role === "CLIENT" && (
+              <NavLink to="/mis-pedidos" className={navLinkClass}>
+                Mis pedidos
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -221,6 +227,15 @@ export function PublicLayout() {
                 <TicketPercent className="h-4 w-4" aria-hidden="true" />
                 Cupones
               </Link>
+              {user?.role === "CLIENT" && (
+                <Link
+                  to="/mis-pedidos"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-700 hover:bg-ink-100"
+                >
+                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                  Mis pedidos
+                </Link>
+              )}
             </nav>
 
             <div className="mt-4 border-t border-line pt-4">
