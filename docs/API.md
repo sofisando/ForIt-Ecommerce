@@ -139,6 +139,8 @@ Nunca incluye `passwordHash` ni `DNI`.
 {
   "id": "uuid",
   "userId": "uuid",
+  "customerName": "Cliente Demo",
+  "customerEmail": "cliente@tienda.local",
   "state": "PENDING",
   "total": 3799.98,
   "date": "2026-12-23T12:00:00.000Z",
@@ -263,9 +265,10 @@ Reglas de negocio:
 - `checkout` exige rol `CLIENT` y un carrito con al menos un ítem (`CartEmptyError` → `400`).
 - Valida producto y stock antes de crear el pedido (`404`/`409`); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`), crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio/subtotal, y vacía los ítems del carrito. Si falla el stock o cualquier paso, no se persiste nada.
 - El pedido nace en estado `PENDING`; `total` y `unitPrice` usan precios del producto al momento del checkout.
-- `myOrders` devuelve solo los pedidos del cliente autenticado.
+- `myOrders` devuelve solo los pedidos del cliente autenticado (filtrado por `userId` en el backend; el `state` opcional no se aplica por ahora en este endpoint).
 - `GET /orders` permite filtrar por `state` (`PENDING|ACCEPTED|READY|CANCELED|DELIVERED`); el listado se ordena por fecha descendente.
-- `getById` devuelve `404` si el pedido no existe o pertenece a otro cliente (no se revela existencia).
+- `getById` sirve para el detalle individual: el dueño del pedido o un `ADMIN` reciben `200`; si el pedido no existe o pertenece a otro cliente se responde `404` (no se revela su existencia). El cliente no puede listar pedidos ajenos (`GET /orders` → `403`).
+- Las respuestas de pedidos incluyen `customerName` y `customerEmail` del usuario dueño (útiles en el detalle/admin).
 - Transiciones válidas: `PENDING → ACCEPTED | CANCELED`; `ACCEPTED → READY | CANCELED`; `READY → DELIVERED | CANCELED`; `CANCELED` y `DELIVERED` son terminales. Cualquier otra transición → `400`.
 - Al pasar un pedido a `CANCELED` se repone el stock de sus ítems en la misma transacción. El estado `ACCEPTED` reemplaza al antiguo valor `ACEPTED` del enum Prisma.
 

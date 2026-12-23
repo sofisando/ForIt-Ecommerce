@@ -73,7 +73,7 @@ Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 
 ### Fase 2 — Carrito, stock y checkout (slice vertical)
 
-> Estado (2026-12-23): **implementado, verificado y probado en navegador** (build dominio/backend, 82 tests backend en 24 archivos, smoke funcional de API local con carrito/stock/checkout/transiciones/cancelación, lint + 34 tests + build frontend). Migración `20261223120000_fase2_cart_stock_orders` aplicada en PostgreSQL local y seed reejecutado; rama `add_frontend` pusheada a `origin`. Docker/migración en Docker quedan pospuestos hasta retomar integración/producción. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
+> Estado (2026-12-23): **implementado, verificado y probado en navegador** (build dominio/backend, 84 tests backend en 24 archivos, smoke funcional de API local con carrito/stock/checkout/transiciones/cancelación, detalle de pedidos y restricción de acceso, lint + 38 tests + build frontend). Migración `20261223120000_fase2_cart_stock_orders` aplicada en PostgreSQL local y seed reejecutado; rama `add_frontend` pusheada a `origin`. Docker/migración en Docker quedan pospuestos hasta retomar integración/producción. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
 
 Backend:
 - [x] **2.1 Completar carrito**: actualizar cantidad, eliminar ítem, vaciar; `addItem` devuelve el carrito actualizado; corregir precios (`Money.toNumber()`).
@@ -83,7 +83,7 @@ Backend:
 
 Frontend:
 - [x] **2.5 Carrito real contra backend** (reemplazar localStorage).
-- [x] **2.6 Checkout + “mis pedidos” + admin de pedidos.**
+- [x] **2.6 Checkout + “mis pedidos” + admin de pedidos**, con detalle individual para cliente (`/mis-pedidos/:id`) y admin (`/admin/pedidos/:id`).
 
 **Criterio de salida:** compra end-to-end con stock y pedido persistido. **Estado:** cumplido; prueba manual en navegador realizada por la usuaria (2026-12-23).
 
