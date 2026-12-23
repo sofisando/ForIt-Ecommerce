@@ -3,5 +3,6 @@ export interface UpdateProductDTO {
   description?: string | undefined;
   imageUrl?: string | undefined;
   price?: number | undefined;
+  stock?: number | undefined;
   categoryId?: string | undefined;
 }

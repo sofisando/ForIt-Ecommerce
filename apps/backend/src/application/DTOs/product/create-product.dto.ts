@@ -3,5 +3,6 @@ export interface CreateProductDTO {
   description: string;
   imageUrl: string;
   price: number;
+  stock?: number | undefined;
   categoryId: string;
 }

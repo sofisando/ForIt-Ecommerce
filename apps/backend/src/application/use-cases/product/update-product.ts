@@ -46,6 +46,9 @@ export async function updateProduct(
   if (dto.price !== undefined) {
     product.changePrice(new Money(dto.price));
   }
+  if (dto.stock !== undefined) {
+    product.changeStock(dto.stock);
+  }
   if (dto.categoryId !== undefined) {
     product.changeCategory(dto.categoryId);
   }

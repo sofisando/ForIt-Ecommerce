@@ -11,14 +11,20 @@ export interface getCartByUserIdDTO {
   userId: string;
 }
 
-// mepa que update de carrito no, sino que se va deleteando los items, agregando o limpiando el carrito y listo
-
 export interface GetCartsDTO extends PaginationQueryDTO {}
 
 export interface AddItemToCartDTO {
   productId: string;
   quantity: number;
-  // variant? : string;
+}
+
+export interface UpdateCartItemDTO {
+  productId: string;
+  quantity: number;
+}
+
+export interface RemoveCartItemDTO {
+  productId: string;
 }
 
 export interface CartSummaryResponseDTO {
@@ -31,13 +37,11 @@ export interface CartSummaryResponseDTO {
 
 export interface CartItemResponseDTO {
   productId: string;
-  // variantId: string;
   name: string;
   imageUrl: string;
   price: number;
+  stock: number;
   quantity: number;
-  // finalPrice: number;
-  // discount: number;
   subtotal: number;
 }
 

@@ -25,7 +25,8 @@ export async function createProduct(
     dto.description,
     dto.imageUrl,
     new Money(dto.price),
-    dto.categoryId
+    dto.categoryId,
+    dto.stock ?? 0,
   );
 
   await productRepository.save(product);

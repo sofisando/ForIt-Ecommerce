@@ -9,16 +9,24 @@ export class Product extends Entity {
     private _imageUrl: string,
     private _price: Money,
     private _categoryId: string,
+    private _stock: number = 0,
     //se utiliza con _ porque sino da conflicto con el getter, para mantener el encapsulamiento se maneja con _
   ) {
     super(id);
 
     this.validateName(_name);
+    this.validateStock(_stock);
   }
 
   private validateName(name: string): void {
     if (!name.trim()) {
       throw new Error("Product name is required");
+    }
+  }
+
+  private validateStock(stock: number): void {
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new Error("Stock must be a non-negative integer");
     }
   }
 
@@ -37,7 +45,10 @@ export class Product extends Entity {
   get categoryId() {
     return this._categoryId;
   }
-  
+  get stock() {
+    return this._stock;
+  }
+
   changeName(newName: string): void {
     this.validateName(newName);
     this._name = newName;
@@ -53,5 +64,9 @@ export class Product extends Entity {
   }
   changeCategory(newCategoryId: string): void {
     this._categoryId = newCategoryId;
+  }
+  changeStock(newStock: number): void {
+    this.validateStock(newStock);
+    this._stock = newStock;
   }
 }

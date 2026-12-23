@@ -12,7 +12,8 @@ export class ProductMapper {
       prismaProduct.description,
       prismaProduct.imageUrl,
       new Money(prismaProduct.price.toNumber()),
-      prismaProduct.categoryId
+      prismaProduct.categoryId,
+      prismaProduct.stock,
     );
   }
 
@@ -23,6 +24,7 @@ export class ProductMapper {
       description: product.description,
       imageUrl: product.imageUrl,
       price: new Decimal(product.price.toNumber()),
+      stock: product.stock,
       categoryId: product.categoryId,
     };
   }
@@ -34,6 +36,7 @@ export class ProductMapper {
       description: product.description,
       imageUrl: product.imageUrl,
       price: product.price.toNumber(),
+      stock: product.stock,
       categoryId: product.categoryId,
     };
   }

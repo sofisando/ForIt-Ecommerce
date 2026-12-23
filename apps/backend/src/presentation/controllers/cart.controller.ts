@@ -4,10 +4,20 @@ import {
   productRepository,
 } from "@infra/container/repositories.js";
 import { CartMapper } from "@infra/mappers/cart.mapper.js";
-import { addItemToCart, createCart, getCartByUserId, getCarts } from "@app/use-cases/index.js";
+import {
+  addItemToCart,
+  clearCart,
+  createCart,
+  getCartByUserId,
+  getCarts,
+  removeCartItem,
+  updateCartItemQuantity,
+} from "@app/use-cases/index.js";
 import {
   addItemToCartSchema,
   getCartsQuerySchema,
+  removeCartItemParamSchema,
+  updateCartItemSchema,
 } from "@presentation/validation/index.js";
 
 // --------------------------- # protected endpoints # ------------------------------
@@ -68,38 +78,6 @@ export const createCartController = async (req: Request, res: Response) => {
   res.status(201).json(CartMapper.toSummaryDTO(cart));
 };
 
-// export const deleteProductController = async (req: Request, res: Response) => {
-//   const actor = req.user;
-
-//   if (!actor) {
-//     return res.status(401).json({
-//       message: "Unauthorized - token not found",
-//     });
-//   }
-//   if (!req.params.id) {
-//     return res.status(400).json({ message: "Id is required" });
-//   }
-//   const dto: DeleteProductDTO = {
-//     id: String(req.params.id),
-//   };
-
-//   try {
-//     await deleteProduct({ cartRepository }, { actor, dto });
-//     res.status(204).send();
-//   } catch (error: any) {
-//     console.error(error);
-//     if (error instanceof UnauthorizedError) {
-//       return res.status(401).json({ message: "Unauthorized" });
-//     }
-//     if (error instanceof ProductNotFoundError) {
-//       return res.status(404).json({ message: "Product not found" });
-//     }
-//     res.status(500).json({
-//       message: "Error deleting cart",
-//     });
-//   }
-// };
-
 export const addItemToCartController = async (req: Request, res: Response) => {
   const actor = req.user;
 
@@ -111,9 +89,65 @@ export const addItemToCartController = async (req: Request, res: Response) => {
 
   const dto = addItemToCartSchema.parse(req.body);
 
-  await addItemToCart(
-    { cartRepository },
+  const cart = await addItemToCart(
+    { cartRepository, productRepository },
     { actor, dto },
   );
-  res.status(204).send();
+
+  res.status(200).json(cart);
+};
+
+export const updateCartItemController = async (req: Request, res: Response) => {
+  const actor = req.user;
+
+  if (!actor) {
+    return res.status(401).json({
+      message: "Unauthorized - token not found",
+    });
+  }
+
+  const dto = updateCartItemSchema.parse(req.body);
+
+  const cart = await updateCartItemQuantity(
+    { cartRepository, productRepository },
+    { actor, dto },
+  );
+
+  res.status(200).json(cart);
+};
+
+export const removeCartItemController = async (req: Request, res: Response) => {
+  const actor = req.user;
+
+  if (!actor) {
+    return res.status(401).json({
+      message: "Unauthorized - token not found",
+    });
+  }
+
+  const { productId } = removeCartItemParamSchema.parse(req.params);
+
+  const cart = await removeCartItem(
+    { cartRepository, productRepository },
+    { actor, dto: { productId } },
+  );
+
+  res.status(200).json(cart);
+};
+
+export const clearCartController = async (req: Request, res: Response) => {
+  const actor = req.user;
+
+  if (!actor) {
+    return res.status(401).json({
+      message: "Unauthorized - token not found",
+    });
+  }
+
+  const cart = await clearCart(
+    { cartRepository, productRepository },
+    { actor },
+  );
+
+  res.status(200).json(cart);
 };

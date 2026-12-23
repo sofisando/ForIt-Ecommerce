@@ -10,5 +10,6 @@ export function productMock(opts?: Partial<Product>): Product {
     opts?.imageUrl ?? faker.image.urlLoremFlickr(),
     opts?.price ?? new Money(faker.number.int({ min: 5000, max: 10000 })),
     opts?.categoryId ?? crypto.randomUUID(),
+    opts?.stock ?? 10,
   );
 }

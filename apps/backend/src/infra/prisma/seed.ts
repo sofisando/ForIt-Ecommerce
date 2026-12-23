@@ -32,6 +32,7 @@ const products = [
     description: "Notebook liviana con 16 GB de RAM y SSD de 512 GB.",
     imageUrl: "https://placehold.co/600x600?text=Notebook+Air+14",
     price: "1299.99",
+    stock: 12,
     category: "Notebooks",
   },
   {
@@ -40,6 +41,7 @@ const products = [
     description: "Pantalla 16 pulgadas, 32 GB de RAM y SSD de 1 TB.",
     imageUrl: "https://placehold.co/600x600?text=Notebook+Pro+16",
     price: "1899.99",
+    stock: 6,
     category: "Notebooks",
   },
   {
@@ -48,6 +50,7 @@ const products = [
     description: "Smartphone 5G con 128 GB de almacenamiento y cámara triple.",
     imageUrl: "https://placehold.co/600x600?text=Celular+One",
     price: "699.99",
+    stock: 15,
     category: "Celulares",
   },
   {
@@ -56,6 +59,7 @@ const products = [
     description: "Smartphone compacto con 128 GB y batería de larga duración.",
     imageUrl: "https://placehold.co/600x600?text=Celular+Mini",
     price: "499.99",
+    stock: 20,
     category: "Celulares",
   },
   {
@@ -64,6 +68,7 @@ const products = [
     description: "Auriculares over-ear con cancelación de ruido activa.",
     imageUrl: "https://placehold.co/600x600?text=Auriculares+Studio",
     price: "199.99",
+    stock: 10,
     category: "Audio",
   },
   {
@@ -72,6 +77,7 @@ const products = [
     description: "Parlante portátil resistente al agua con 12 horas de batería.",
     imageUrl: "https://placehold.co/600x600?text=Parlante+Go",
     price: "89.99",
+    stock: 18,
     category: "Audio",
   },
   {
@@ -80,6 +86,7 @@ const products = [
     description: "Teclado mecánico compacto con switches táctiles.",
     imageUrl: "https://placehold.co/600x600?text=Teclado+Key+75",
     price: "119.99",
+    stock: 9,
     category: "Accesorios",
   },
   {
@@ -88,6 +95,7 @@ const products = [
     description: "Mouse ergonómico inalámbrico con sensor de 4000 DPI.",
     imageUrl: "https://placehold.co/600x600?text=Mouse+Glide",
     price: "49.99",
+    stock: 25,
     category: "Accesorios",
   },
 ];
@@ -158,6 +166,7 @@ async function seed() {
       description: product.description,
       imageUrl: product.imageUrl,
       price: product.price,
+      stock: product.stock,
       categoryId,
     };
 

@@ -1,8 +1,20 @@
-// import type { Order, OrderState } from "../entities/order.js";
-// import type { User } from "../entities/user.js";
-// import type { Service } from "../utils/types/repository.js";
+import type { Order, OrderState } from "../entities/order.js";
+import type {
+  PaginatedResult,
+  PaginationOptions,
+  Repository,
+} from "../utils/index.js";
 
-// export interface OrderService extends Service<Order> {
-//   getOrdersByUserId: (userId: User['id']) => Promise<Order[]>;
-//   updateStateOrder: (id: Order['id'], state: OrderState) => Promise<Order | Error>;
-// }
+export interface CreateOrderFromCartInput {
+  order: Order;
+  cartId: string;
+}
+
+export interface OrderRepository extends Repository<Order> {
+  getByUserId: (
+    userId: string,
+    pagination: PaginationOptions,
+  ) => Promise<PaginatedResult<Order>>;
+  createFromCart: (input: CreateOrderFromCartInput) => Promise<Order>;
+  updateState: (id: string, state: OrderState) => Promise<Order>;
+}

@@ -4,5 +4,6 @@ export interface ProductResponseDTO {
   description: string;
   imageUrl: string;
   price: number;
+  stock: number;
   categoryId: string;
 }

@@ -13,3 +13,13 @@ export class PasswordReuseError extends Error {}
 //cart
 export class CartAlreadyExistsError extends Error{}
 export class CartNotFoundError extends Error{}
+export class CartItemNotFoundError extends Error {}
+export class CartEmptyError extends Error {}
+export class InsufficientStockError extends Error {
+  constructor(public readonly productId?: string) {
+    super("Insufficient stock");
+  }
+}
+//order
+export class OrderNotFoundError extends Error {}
+export class InvalidOrderStateError extends Error {}

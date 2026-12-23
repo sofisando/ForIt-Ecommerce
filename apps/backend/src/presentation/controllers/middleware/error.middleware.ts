@@ -2,10 +2,15 @@ import { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import {
   CartAlreadyExistsError,
+  CartEmptyError,
+  CartItemNotFoundError,
   CartNotFoundError,
   CategoryAlreadyExistsError,
   CategoryNotFoundError,
   IncorrectPasswordError,
+  InsufficientStockError,
+  InvalidOrderStateError,
+  OrderNotFoundError,
   PasswordReuseError,
   ProductNotFoundError,
   UnauthorizedError,
@@ -31,6 +36,19 @@ export function mapDomainError(error: unknown): MappedError | null {
   if (error instanceof CartNotFoundError) {
     return { status: 404, message: "Cart not found" };
   }
+  if (error instanceof CartItemNotFoundError) {
+    return { status: 404, message: "Product not in cart" };
+  }
+  if (error instanceof OrderNotFoundError) {
+    return { status: 404, message: "Order not found" };
+  }
+
+  if (error instanceof CartEmptyError) {
+    return { status: 400, message: "Cart is empty" };
+  }
+  if (error instanceof InvalidOrderStateError) {
+    return { status: 400, message: "Invalid order state transition" };
+  }
 
   if (error instanceof UserAlreadyExistsError) {
     return { status: 409, message: "User already exists" };
@@ -40,6 +58,9 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof CartAlreadyExistsError) {
     return { status: 409, message: "Cart already exists" };
+  }
+  if (error instanceof InsufficientStockError) {
+    return { status: 409, message: "Insufficient stock" };
   }
 
   if (error instanceof IncorrectPasswordError) {

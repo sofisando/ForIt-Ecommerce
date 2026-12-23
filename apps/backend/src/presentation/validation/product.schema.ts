@@ -53,6 +53,11 @@ export const createProductSchema = z.object({
   description: z.string().max(2000),
   imageUrl: imageUrlSchema,
   price: priceSchema,
+  stock: z
+    .number()
+    .int("stock must be an integer")
+    .nonnegative("stock cannot be negative")
+    .optional(),
   categoryId: z.string().trim().min(1, "categoryId is required"),
 });
 

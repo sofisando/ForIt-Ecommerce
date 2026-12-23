@@ -4,8 +4,12 @@ import {
   addItemToCartSchema,
   createProductSchema,
   createUserSchema,
+  getOrdersQuerySchema,
   getProductsQuerySchema,
   paginationQuerySchema,
+  removeCartItemParamSchema,
+  updateCartItemSchema,
+  updateOrderStateSchema,
   updateUserSchema,
 } from "./index.js";
 
@@ -118,6 +122,56 @@ describe("user and cart validation", () => {
     expect(
       addItemToCartSchema.safeParse({ productId: "p1", quantity: 1.5 }).success,
     ).toBe(false);
+  });
+
+  test("validates cart update/remove and product stock", () => {
+    expect(
+      updateCartItemSchema.safeParse({ productId: "p1", quantity: 3 }).success,
+    ).toBe(true);
+    expect(
+      updateCartItemSchema.safeParse({ productId: "p1", quantity: -1 }).success,
+    ).toBe(false);
+    expect(
+      removeCartItemParamSchema.safeParse({ productId: "p1" }).success,
+    ).toBe(true);
+    expect(
+      removeCartItemParamSchema.safeParse({ productId: "" }).success,
+    ).toBe(false);
+
+    const base = {
+      name: "Producto",
+      description: "",
+      imageUrl: "",
+      price: 10,
+      categoryId: "cat-1",
+    };
+    expect(createProductSchema.safeParse({ ...base, stock: 0 }).success).toBe(
+      true,
+    );
+    expect(createProductSchema.safeParse({ ...base, stock: 4 }).success).toBe(
+      true,
+    );
+    expect(createProductSchema.safeParse({ ...base, stock: -1 }).success).toBe(
+      false,
+    );
+    expect(createProductSchema.safeParse({ ...base, stock: 1.5 }).success).toBe(
+      false,
+    );
+  });
+
+  test("validates order query and state updates", () => {
+    expect(getOrdersQuerySchema.parse({ state: "PENDING" }).state).toBe(
+      "PENDING",
+    );
+    expect(getOrdersQuerySchema.safeParse({ state: "ACEPTED" }).success).toBe(
+      false,
+    );
+    expect(
+      updateOrderStateSchema.safeParse({ state: "DELIVERED" }).success,
+    ).toBe(true);
+    expect(updateOrderStateSchema.safeParse({ state: "nope" }).success).toBe(
+      false,
+    );
   });
 });
 

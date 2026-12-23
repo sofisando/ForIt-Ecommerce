@@ -1,3 +1,4 @@
+import { InvalidOrderStateError } from "../errors/types-errors.js";
 import { Entity } from "../utils/types/entity.js";
 // ------------
 // “Snapshot” del descuento en el momento del checkout
@@ -20,24 +21,33 @@ interface VariantInCart {
 export interface ProductInOrder {
   productId: string;
   name: string;
+  imageUrl: string;
   price: number;
-  variant: VariantInCart | undefined;
-  discountApplied: DiscountInCart | undefined;
+  variant?: VariantInCart;
+  discountApplied?: DiscountInCart;
   quantity: number;
   subtotal: number;
 }
 //-----------
 
 export const OrderState = {
-  PENDING: "pending",
-  ACCEPTED: "accepted",
-  READY: "ready",
-  CANCELED: "canceled",
-  DELIVERED: "delivered",
+  PENDING: "PENDING",
+  ACCEPTED: "ACCEPTED",
+  READY: "READY",
+  CANCELED: "CANCELED",
+  DELIVERED: "DELIVERED",
 } as const;
 
 export type OrderState =
   typeof OrderState[keyof typeof OrderState];
+
+const allowedTransitions: Record<OrderState, OrderState[]> = {
+  PENDING: [OrderState.ACCEPTED, OrderState.CANCELED],
+  ACCEPTED: [OrderState.READY, OrderState.CANCELED],
+  READY: [OrderState.DELIVERED, OrderState.CANCELED],
+  CANCELED: [],
+  DELIVERED: [],
+};
 
 export class Order extends Entity {
   constructor(params: {
@@ -70,11 +80,17 @@ export class Order extends Entity {
   public state: OrderState;
   public readonly date: Date;
 
-  cancel() {
-    if (this.state === OrderState.DELIVERED) {
-      throw new Error("Delivered orders cannot be canceled");
+  changeState(nextState: OrderState): void {
+    if (!allowedTransitions[this.state].includes(nextState)) {
+      throw new InvalidOrderStateError(
+        `Cannot change order state from ${this.state} to ${nextState}`,
+      );
     }
-    this.state = OrderState.CANCELED;
+
+    this.state = nextState;
+  }
+
+  cancel(): void {
+    this.changeState(OrderState.CANCELED);
   }
 }
-
