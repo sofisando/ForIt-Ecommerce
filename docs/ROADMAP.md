@@ -56,7 +56,7 @@ Objetivo: que la API tenga un contrato limpio y consistente antes de que el fron
 
 ### Fase 1 — Frontend base (cascarón nuevo)
 
-> Estado (2026-12-23): **implementado y probado** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`) + polish como plantilla genérica: marca configurable `VITE_STORE_NAME` (default `Mi Tienda`), navbar con buscador/dropdown de categorías, placeholders `/ofertas` y `/cupones`, home con secciones por categoría y panel animado en login/registro. Lint + tests + build OK; rama `add_frontend` pusheada a `origin`. Ver `docs/CURRENT_TASK.md`.
+> Estado (2026-12-23): **implementado y probado** en `apps/frontend/` (reescritura completa; legacy archivado en `legacy/frontend-legacy/`) + polish como plantilla genérica: marca configurable `VITE_STORE_NAME` (default `Mi Tienda`), navbar con buscador/dropdown de categorías, home con secciones por categoría y panel animado en login/registro. `/ofertas` y `/cupones` ya están conectados a datos reales desde Fase 3. Lint + tests + build OK; rama `add_frontend` pusheada a `origin`. Ver `docs/CURRENT_TASK.md`.
 
 Objetivo: reemplazar la UI legacy por una base limpia sobre contratos estables.
 
@@ -89,13 +89,13 @@ Frontend:
 
 ### Fase 3 — Descuentos
 
-> Nota frontend (2026-12-23): `/ofertas` y `/cupones` existen como placeholders “Próximamente”; conectar recién cuando backend tenga reglas de descuentos/cupones (no simular funcionalidad en UI).
+> Estado (2026-12-23): **implementado y verificado en local** (build dominio/backend, 99 tests backend en 25 archivos, seed local con descuentos demo, smoke de API local, lint + 45 tests + build frontend). Reglas: `Discount` con código opcional (`null` = oferta automática; con código = cupón); alcance por producto/categoría/global; % (1..100) o monto fijo; mejor oferta automática por ítem sin acumular; un cupón por pedido aplicado después de ofertas; snapshot persistido en el pedido. Migraciones locales `20261223180000_fase3_discounts` y `20261223190000_order_coupon_snapshot` aplicadas; Docker queda pendiente. `/ofertas` y `/cupones` ya consumen endpoints públicos reales. Prueba manual en navegador pendiente. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
 
-- [ ] **3.1 Reglas de negocio**: alcance (producto/categoría/global), tipo (%/monto fijo), vigencia, acumulación.
-- [ ] **3.2 CRUD admin + aplicación en carrito/checkout + snapshot en el pedido.**
-- [ ] **3.3 Front**: administración y precios finales.
+- [x] **3.1 Reglas de negocio**: alcance (producto/categoría/global), tipo (%/monto fijo), vigencia, acumulación.
+- [x] **3.2 CRUD admin + aplicación en carrito/checkout + snapshot en el pedido.**
+- [x] **3.3 Front**: administración, precios finales, `/ofertas`, `/cupones` y detalle de pedidos con descuentos.
 
-**Criterio de salida:** descuento aplicado, persistido y visible en el pedido.
+**Criterio de salida:** descuento aplicado, persistido y visible en el pedido. **Estado:** cumplido a nivel código/tests/smoke local; falta prueba manual en navegador.
 
 ### Fase 4 — Imágenes
 
@@ -115,7 +115,8 @@ Frontend:
 - **Frontend (2026-12-18):** app nueva limpia; el `apps/frontend` legacy quedó archivado en `legacy/frontend-legacy/` (ignorado por git) como referencia local.
 - **Frontend nuevo (2026-12-20):** reescritura desde cero con React 19 + TS strict + Vite 6 + Router 7 + TanStack Query 5 + react-hook-form + zod 4 + Tailwind 4 con tokens propios + Radix + sonner + lucide-react; tests con Vitest + Testing Library. Rutas en minúscula con layouts anidados; carrito server-side; filtros en URL; sin Redux ni contextos de carrito/filtros; sin TinyMCE ni HTML crudo.
 - **Fase 2 (2026-12-23):** stock a nivel producto (`Product.stock`), carrito completo (`addItem`/`updateItem`/`removeItem`/`clear` devuelven `CartResponseDTO`), checkout transaccional con snapshot y descuento condicional de stock, pedidos con estados `PENDING/ACCEPTED/READY/CANCELED/DELIVERED` y reposición de stock al cancelar; enum Prisma `ACEPTED` renombrado a `ACCEPTED`. Frontend con carrito editable, checkout, `/mis-pedidos` y `/admin/pedidos`. Ver `docs/API.md`.
-- **Plantilla genérica (2026-12-23):** la tienda no usa marca ForIt fija: `VITE_STORE_NAME` con default `Mi Tienda`; seed y copys genéricos. Home con secciones por categoría, dropdown de categorías en navbar, `/ofertas` y `/cupones` como placeholders hasta que backend implemente descuentos. Login/registro conservan animación de panel deslizante por ruta.
+- **Plantilla genérica (2026-12-23):** la tienda no usa marca ForIt fija: `VITE_STORE_NAME` con default `Mi Tienda`; seed y copys genéricos. Home con secciones por categoría, dropdown de categorías en navbar. Login/registro conservan animación de panel deslizante por ruta.
+- **Fase 3 — Descuentos (2026-12-23):** `Discount.code` opcional (`null` = oferta automática, con código = cupón), alcance producto/categoría/global, tipo `PERCENTAGE` (1..100) o `FIXED_AMOUNT`, vigencia por fechas, mejor oferta por ítem sin acumular y un cupón por pedido aplicado luego de las ofertas; snapshots en `Order`/`OrderItem`/`Order.couponSnapshot`. Backend calcula todo; frontend solo muestra y administra. `/ofertas` y `/cupones` conectados a endpoints públicos.
 - **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
 - **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
 - **Validación (2026-12-19):** zod en la capa de presentación; dependencia aprobada por el usuario.
@@ -126,14 +127,14 @@ Frontend:
 ## Decisiones pendientes (condicionan el orden)
 
 1. **Stock (resuelto 2026-12-23):** stock a nivel producto (`Product.stock`, entero `>= 0`); variantes quedan para Fase 5 si hacen falta talles/colores reales.
-2. **Descuentos**: alcance, tipos y reglas de acumulación.
-3. **Prueba manual del frontend nuevo** contra backend local y push de la rama `add_frontend` (commits locales hechos; `git push -u origin add_frontend` pendiente).
+2. **Descuentos (resuelto 2026-12-23):** alcance por producto/categoría/global; `PERCENTAGE` 1..100 o `FIXED_AMOUNT` topeado al subtotal elegible; mejor oferta automática por ítem sin acumular; un cupón por pedido después de ofertas; snapshots en el pedido.
+3. **Prueba manual del frontend nuevo** contra backend local (Fase 3: ofertas, cupones, admin de descuentos, checkout con descuentos). Fase 3 ya está commiteada y pusheada en `add_frontend`.
 4. **Deploy gratuito**: proveedor de frontend, backend, DB y storage (definir antes de Fase 4).
 
 ## Primer paso concreto (recomendado)
 
-1. Fases **0.1–0.6**, **1** (frontend nuevo) y **2** (carrito + stock + checkout/pedidos) implementadas, verificadas y probadas en navegador; `add_frontend` pusheada a `origin`.
-2. Seguir con features en local: Fase **3** (descuentos/cupones) o Fase **0.7** (test de integración con DB) según prioridad.
+1. Fases **0.1–0.6**, **1** (frontend nuevo), **2** (carrito + stock + checkout/pedidos) y **3** (descuentos/cupones) implementadas, verificadas en local y pusheadas en `add_frontend`.
+2. Probar manualmente Fase 3 en navegador y seguir con Fase **0.7** (test de integración con DB) o Fase **4** (imágenes) según prioridad.
 3. Docker/roles/PostgreSQL 17 y migraciones en Docker: pospuestos mientras se sigan haciendo cambios; retomar para integración/producción o antes de desplegar.
 
 ## Reglas para no descarrilar

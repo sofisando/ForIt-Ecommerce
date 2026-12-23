@@ -66,6 +66,7 @@ No leer documentación de forma indiscriminada.
 - El backend importa `@forit/domain` desde `domain/dist`: si se cambia el dominio, hay que rebuildearlo para que el backend lo vea.
 - El cliente Prisma se genera en `apps/backend/src/infra/generated/prisma/` (ignorado por git): si cambia el schema, regenerar.
 - Mantener el idioma y estilo del archivo editado (código/identificadores mayormente en inglés, comentarios y mensajes en español).
+- **Seguimiento en Git/GitHub en inglés (2026-12-23):** todos los mensajes de commit, nombres de ramas/PRs, descripciones de PRs, issues y cualquier texto de seguimiento en Git/GitHub deben escribirse en inglés en este proyecto. La documentación interna del repo (`docs/`, `AGENTS.md`) y los comentarios/mensajes de la app siguen en español.
 - No eliminar logs de depuración existentes salvo pedido explícito.
 - Secretos y credenciales solo por variables de entorno (`.env`, `.dev.env`); no hardcodear ni commitear.
 

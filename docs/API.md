@@ -13,7 +13,7 @@ Base URL local: `http://localhost:3000` (el frontend de desarrollo lo consume v�
 
 ### Paginación estándar
 
-Todos los endpoints de listado (`GET /products`, `/categories`, `/users`, `/carts`, `/orders`, `/orders/myOrders`) aceptan:
+Todos los endpoints de listado (`GET /products`, `/categories`, `/users`, `/carts`, `/orders`, `/orders/myOrders`, `/discounts`, `/discounts/offers`, `/discounts/coupons`) aceptan:
 
 | Query | Tipo | Default | Reglas |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Respuesta:
 ```
 
 - `total` es la cantidad total de elementos que cumplen los filtros, no la cantidad de la página.
-- El orden es estable: productos, categorías y usuarios por nombre ascendente (desempate por `id`); carritos por `createdAt` ascendente (desempate por `id`); pedidos por fecha descendente (desempate por `id`).
+- El orden es estable: productos, categorías y usuarios por nombre ascendente (desempate por `id`); carritos por `createdAt` ascendente (desempate por `id`); pedidos por fecha descendente (desempate por `id`); descuentos por `dateFrom` descendente (desempate por `id`).
 - Si no hay resultados: `items: []`, `total: 0`.
 
 ### Error de validación (zod)
@@ -55,11 +55,11 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 | Status | Cuándo |
 |---|---|
-| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida |
+| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`) |
 | `401` | Falta/invalidación de autenticación, contraseña incorrecta |
 | `403` | Usuario autenticado sin permiso para el rol (incluye `UnauthorizedError` de use cases) |
-| `404` | Usuario/producto/categoría/carrito/ítem de carrito/pedido no encontrado, o ruta inexistente |
-| `409` | Usuario/categoría/carrito ya existente, o stock insuficiente |
+| `404` | Usuario/producto/categoría/carrito/ítem de carrito/pedido/descuento no encontrado, o ruta inexistente |
+| `409` | Usuario/categoría/carrito ya existente, stock insuficiente, o código de descuento duplicado |
 | `500` | Error inesperado (se loguea en consola; no se exponen detalles) |
 
 ## Entidades de respuesta
@@ -73,10 +73,19 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
   "description": "Notebook liviana con 16 GB de RAM",
   "imageUrl": "https://placehold.co/600x600",
   "price": 1299.99,
+  "finalPrice": 1039.99,
+  "discount": {
+    "id": "uuid",
+    "name": "20% en Notebooks",
+    "type": "PERCENTAGE",
+    "value": 20
+  },
   "stock": 12,
   "categoryId": "uuid"
 }
 ```
+
+`finalPrice` es el precio con la mejor oferta automática vigente para el producto (si no hay oferta, igual a `price`). `discount` es el resumen de esa oferta o `null`; los cupones no se reflejan en el catálogo, solo en carrito/checkout.
 
 ### CategoryResponseDTO
 
@@ -116,22 +125,46 @@ Nunca incluye `passwordHash` ni `DNI`.
   "id": "uuid",
   "userId": "uuid",
   "totalItems": 2,
-  "total": 149.98,
+  "subtotal": 1299.98,
+  "offerDiscount": 129.99,
+  "couponDiscount": 117.00,
+  "discountTotal": 246.99,
+  "total": 1052.99,
+  "couponCode": "BIENVENIDO10",
+  "coupon": {
+    "code": "BIENVENIDO10",
+    "name": "Bienvenido 10%",
+    "type": "PERCENTAGE",
+    "value": 10,
+    "discount": 117.00
+  },
   "items": [
     {
       "productId": "uuid",
-      "name": "Mouse inalámbrico Glide",
+      "name": "Notebook Air 14",
       "imageUrl": "https://placehold.co/600x600",
-      "price": 49.99,
-      "stock": 20,
-      "quantity": 2,
-      "subtotal": 99.98
+      "stock": 12,
+      "quantity": 1,
+      "originalPrice": 1299.99,
+      "price": 1039.99,
+      "originalSubtotal": 1299.99,
+      "subtotal": 1039.99,
+      "discount": 260.00,
+      "discountApplied": {
+        "id": "uuid",
+        "name": "20% en Notebooks",
+        "type": "PERCENTAGE",
+        "value": 20,
+        "amount": 260.00
+      }
     }
   ],
   "createdAt": "2026-12-19T00:00:00.000Z",
   "updatedAt": "2026-12-19T00:00:00.000Z"
 }
 ```
+
+Los precios y descuentos siempre los calcula el backend: primero la mejor oferta automática por ítem (sin acumular ofertas entre sí) y luego el cupón (uno por pedido) sobre el subtotal ya con ofertas. Si el cupón guardado en el carrito dejó de estar vigente o de aplicar, la respuesta lo expone en `couponCode` con `coupon: null` y sin descuento; `checkout` en ese caso falla con `InvalidCouponError` (`400`).
 
 ### OrderResponseDTO
 
@@ -142,22 +175,67 @@ Nunca incluye `passwordHash` ni `DNI`.
   "customerName": "Cliente Demo",
   "customerEmail": "cliente@tienda.local",
   "state": "PENDING",
-  "total": 3799.98,
+  "subtotal": 3799.98,
+  "offerDiscount": 760.00,
+  "couponDiscount": 303.99,
+  "discountTotal": 1063.99,
+  "couponCode": "BIENVENIDO10",
+  "coupon": {
+    "code": "BIENVENIDO10",
+    "name": "Bienvenido 10%",
+    "type": "PERCENTAGE",
+    "value": 10,
+    "amount": 303.99
+  },
+  "total": 2736.00,
   "date": "2026-12-23T12:00:00.000Z",
   "items": [
     {
       "productId": "uuid",
       "name": "Notebook Pro 16",
       "imageUrl": "https://placehold.co/600x600",
-      "unitPrice": 1899.99,
+      "originalUnitPrice": 1899.99,
+      "unitPrice": 1519.99,
+      "discount": 760.00,
+      "discountApplied": {
+        "id": "uuid",
+        "name": "20% en Notebooks",
+        "type": "PERCENTAGE",
+        "value": 20,
+        "amount": 760.00
+      },
       "quantity": 2,
-      "subtotal": 3799.98
+      "subtotal": 3039.98
     }
   ]
 }
 ```
 
+Los campos de descuento son snapshots persistidos al hacer checkout: siguen visibles aunque la regla se modifique o elimine después. `coupon` guarda nombre/tipo/valor/monto del cupón aplicado (o `null`).
+
 Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
+
+### DiscountResponseDTO
+
+```json
+{
+  "id": "uuid",
+  "name": "20% en Notebooks",
+  "type": "PERCENTAGE",
+  "value": 20,
+  "code": null,
+  "active": true,
+  "dateFrom": "2026-11-23T00:00:00.000Z",
+  "dateTo": "2027-03-23T00:00:00.000Z",
+  "productsApplied": [],
+  "categoriesApplied": ["uuid-categoria-notebooks"]
+}
+```
+
+- `type`: `PERCENTAGE` (1..100, hasta 2 decimales) o `FIXED_AMOUNT` (mayor a 0, hasta 2 decimales).
+- `code`: `null` = oferta automática; con código = cupón (`3..30` caracteres `[A-Z0-9_-]`, se normaliza a mayúsculas).
+- `productsApplied` / `categoriesApplied`: alcance; si ambos están vacíos aplica a todo el carrito.
+- `active` indica si está habilitado; además debe estar dentro de `dateFrom..dateTo`.
 
 ## Productos (`/products`)
 
@@ -239,6 +317,8 @@ Validaciones destacadas:
 | `PATCH` | `/carts/updateItem` | `CLIENT` | body `{ productId, quantity }` | `200` `CartResponseDTO` / `404` / `409` |
 | `DELETE` | `/carts/removeItem/:productId` | `CLIENT` | param `productId` | `200` `CartResponseDTO` / `404` |
 | `POST` | `/carts/clear` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
+| `POST` | `/carts/applyCoupon` | `CLIENT` | body `{ code }` | `200` `CartResponseDTO` / `400` / `404` |
+| `DELETE` | `/carts/removeCoupon` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
 | `GET` | `/carts/getByUserId` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
 
 - `productId`: requerido.
@@ -248,8 +328,10 @@ Validaciones destacadas:
 - `addItem` verifica que el producto exista (`404`) y que la cantidad resultante no supere el stock (`409`); devuelve el carrito actualizado.
 - `updateItem` reemplaza la cantidad del ítem; producto fuera del carrito → `404`; cantidad mayor al stock → `409`; devuelve el carrito actualizado.
 - `removeItem` elimina el ítem indicado; si no está en el carrito → `404`; devuelve el carrito actualizado.
-- `clear` deja el carrito sin ítems (sin borrar el carrito) y devuelve `CartResponseDTO` vacío.
+- `clear` deja el carrito sin ítems (sin borrar el carrito) y devuelve `CartResponseDTO` vacío (también quita el cupón guardado).
 - Los ítems del carrito incluyen `stock` actual del producto para que el front muestre disponibilidad.
+- `applyCoupon` valida que el código exista, sea cupón, esté activo y vigente, y que aplique al contenido del carrito; si no, `400 InvalidCouponError`. Reemplaza el cupón anterior (uno por carrito) y devuelve el carrito con el descuento calculado.
+- `removeCoupon` quita el cupón guardado y recalcula el carrito.
 
 ## Pedidos (`/orders`)
 
@@ -263,14 +345,52 @@ Validaciones destacadas:
 
 Reglas de negocio:
 - `checkout` exige rol `CLIENT` y un carrito con al menos un ítem (`CartEmptyError` → `400`).
-- Valida producto y stock antes de crear el pedido (`404`/`409`); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`), crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio/subtotal, y vacía los ítems del carrito. Si falla el stock o cualquier paso, no se persiste nada.
-- El pedido nace en estado `PENDING`; `total` y `unitPrice` usan precios del producto al momento del checkout.
+- Recalcula las ofertas automáticas vigentes y revalida el cupón guardado; si el cupón ya no es válido o no aplica, devuelve `400 InvalidCouponError` sin crear el pedido (el frontend debe quitarlo o corregirlo).
+- Valida producto y stock antes de crear el pedido (`404`/`409`); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`), crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio original/precio final/descuento aplicado, guarda en el pedido `subtotal`, `offerDiscount`, `couponDiscount`, `couponCode` y `coupon` (snapshot), y vacía los ítems y el cupón del carrito. Si falla el stock o cualquier paso, no se persiste nada.
+- El pedido nace en estado `PENDING`; `total` y los precios guardados usan los valores calculados por el backend al momento del checkout.
 - `myOrders` devuelve solo los pedidos del cliente autenticado (filtrado por `userId` en el backend; el `state` opcional no se aplica por ahora en este endpoint).
 - `GET /orders` permite filtrar por `state` (`PENDING|ACCEPTED|READY|CANCELED|DELIVERED`); el listado se ordena por fecha descendente.
 - `getById` sirve para el detalle individual: el dueño del pedido o un `ADMIN` reciben `200`; si el pedido no existe o pertenece a otro cliente se responde `404` (no se revela su existencia). El cliente no puede listar pedidos ajenos (`GET /orders` → `403`).
 - Las respuestas de pedidos incluyen `customerName` y `customerEmail` del usuario dueño (útiles en el detalle/admin).
 - Transiciones válidas: `PENDING → ACCEPTED | CANCELED`; `ACCEPTED → READY | CANCELED`; `READY → DELIVERED | CANCELED`; `CANCELED` y `DELIVERED` son terminales. Cualquier otra transición → `400`.
 - Al pasar un pedido a `CANCELED` se repone el stock de sus ítems en la misma transacción. El estado `ACCEPTED` reemplaza al antiguo valor `ACEPTED` del enum Prisma.
+
+## Descuentos y cupones (`/discounts`)
+
+| Método | Ruta | Auth | Entrada | Respuesta |
+|---|---|---|---|---|
+| `GET` | `/discounts/offers` | Público | query: `page`, `limit` | `200` paginado de ofertas automáticas activas y vigentes |
+| `GET` | `/discounts/coupons` | Público | query: `page`, `limit` | `200` paginado de cupones activos y vigentes |
+| `GET` | `/discounts` | `ADMIN` | query: `page`, `limit`, `search`, `kind` (`offer`\|`coupon`) | `200` paginado de `DiscountResponseDTO` |
+| `GET` | `/discounts/getById/:id` | `ADMIN` | param `id` | `200` `DiscountResponseDTO` / `404` |
+| `POST` | `/discounts/create` | `ADMIN` | body `CreateDiscountDTO` | `201` `DiscountResponseDTO` / `400` / `404` / `409` |
+| `PATCH` | `/discounts/update/:id` | `ADMIN` | param `id`, body parcial | `200` `DiscountResponseDTO` / `400` / `404` / `409` |
+| `DELETE` | `/discounts/delete/:id` | `ADMIN` | param `id` | `204` / `404` |
+
+`CreateDiscountDTO`:
+
+```json
+{
+  "name": "20% en Notebooks",
+  "type": "PERCENTAGE",
+  "value": 20,
+  "code": null,
+  "active": true,
+  "dateFrom": "2026-11-23T00:00:00.000Z",
+  "dateTo": "2027-03-23T00:00:00.000Z",
+  "productsApplied": [],
+  "categoriesApplied": ["uuid-categoria"]
+}
+```
+
+Reglas de negocio y validación:
+- Alcance: productos y/o categorías específicas; si ambos arrays están vacíos, aplica a todo el carrito. Los IDs se validan (`404` si producto/categoría no existe).
+- Ofertas automáticas (`code: null`): se aplica solo la **mejor** oferta por ítem; las ofertas no se acumulan entre sí. Se reflejan en `finalPrice`/`discount` del catálogo y en el carrito.
+- Cupones (`code` presente): uno por pedido/carrito; se aplica después de las ofertas automáticas sobre el subtotal ya descontado de los ítems alcanzados. Un monto fijo se topea al subtotal elegible y el total nunca queda negativo.
+- `value`: para `PERCENTAGE` entre `1` y `100`; para `FIXED_AMOUNT` mayor a `0`; máximo 2 decimales.
+- `code`: opcional; si viene vacío o `null` es oferta automática. Si existe, se normaliza a mayúsculas, debe tener 3..30 caracteres `[A-Z0-9_-]` y ser único (`409`).
+- `dateFrom` debe ser anterior a `dateTo`; `PATCH` exige al menos un campo.
+- Los descuentos se calculan siempre en backend; los eliminar/modificar no alteran pedidos ya hechos porque el pedido guarda snapshots.
 
 ## Seed de datos demo
 
@@ -279,6 +399,7 @@ El seed es idempotente y crea/actualiza:
 - Usuario cliente: email `SEED_CLIENT_EMAIL` (default `cliente@tienda.local`), rol `CLIENT`.
 - 4 categorías: Notebooks, Celulares, Audio, Accesorios.
 - 8 productos de demo con IDs fijos y stock inicial (se actualizan si ya existen).
+- 4 descuentos de demo con IDs fijos (vigencia ±30/90 días, se actualizan si ya existen): ofertas automáticas `20% en Notebooks` y `10% en Audio`; cupones global `BIENVENIDO10` (10%) y `CELULARES50` ($50 en Celulares).
 
 Variables requeridas en `.dev.env` (no commitear credenciales):
 
