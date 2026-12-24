@@ -23,6 +23,7 @@ import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
 import { MockedCategoryRepository } from "@infra/repos/mocks/mock-category-repo.js";
 import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
+import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
 import { describe, expect, test } from "vitest";
 import { applyCoupon, removeCouponFromCart } from "../cart/applyCoupon.js";
 import {
@@ -37,6 +38,7 @@ import { checkout } from "./checkout.js";
 const NOW = new Date("2026-12-23T12:00:00.000Z");
 const ACTOR = { userId: "user-1", role: UserRole.CLIENT };
 const ADMIN = { userId: "admin-1", role: UserRole.ADMIN };
+const variantRepository = new MockedVariantRepository();
 
 function makeDiscount(
   overrides: Partial<ConstructorParameters<typeof Discount>[0]> = {},
@@ -282,6 +284,7 @@ describe("cart coupon use cases", () => {
       cartRepository: makeCartRepository(cart),
       productRepository: new MockedProductRepository([product]),
       discountRepository,
+      variantRepository,
     };
 
     return { cart, deps };
@@ -354,6 +357,7 @@ describe("checkout with discounts", () => {
       cartRepository: makeCartRepository(cart),
       productRepository: new MockedProductRepository([product]),
       discountRepository: new MockedDiscountRepository([offer, coupon]),
+      variantRepository,
       orderRepository: makeOrderRepository((input) => {
         captured = input;
         return input.order;

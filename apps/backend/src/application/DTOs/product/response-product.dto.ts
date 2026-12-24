@@ -7,6 +7,16 @@ export interface ProductDiscountDTO {
   value: number;
 }
 
+export interface ProductVariantResponseDTO {
+  id: string;
+  name: string;
+  price: number | null;
+  effectivePrice: number;
+  finalPrice: number;
+  discount: ProductDiscountDTO | null;
+  stock: number;
+}
+
 export interface ProductResponseDTO {
   id: string;
   name: string;
@@ -17,4 +27,5 @@ export interface ProductResponseDTO {
   discount: ProductDiscountDTO | null;
   stock: number;
   categoryId: string;
+  variants: ProductVariantResponseDTO[];
 }

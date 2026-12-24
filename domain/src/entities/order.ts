@@ -19,13 +19,9 @@ export interface CouponInOrder {
   amount: number;
 }
 // “Snapshot” de la variante en el momento del checkout
-interface VariantInCart {
+export interface VariantInOrder {
   id: string;
-  attribute: {
-    title: string; // "Color" | "Tamaño" | "Material"
-    name: string; // "Rojo" | "S" | "Cuero"
-    value: string | null; // "#ff0000" | URL de imagen | null
-  };
+  name: string;
 }
 // “Snapshot” del producto en el momento del checkout
 export interface ProductInOrder {
@@ -34,7 +30,7 @@ export interface ProductInOrder {
   imageUrl: string;
   price: number;
   originalPrice?: number;
-  variant?: VariantInCart;
+  variant?: VariantInOrder;
   discountApplied?: DiscountInOrder;
   quantity: number;
   subtotal: number;

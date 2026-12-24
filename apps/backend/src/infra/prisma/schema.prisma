@@ -21,6 +21,7 @@ model User {
   role     UserRole
   cart Cart? // un usuario tiene un solo carrito RELACION UNO A UNO
   orders Order[] //RELACION UNO A MUCHOS
+  favorites Favorite[]
 }
 
 model Category {
@@ -42,17 +43,31 @@ model Product {
   variants    Variant[] //puede estar vacia la lista de variantes? sino como abajo los discount que parece que si tiene los vincula
   discounts   Discount[] @relation("DiscountProducts")
   cartItems CartItem[]
+  favorites Favorite[]
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId, createdAt])
 }
 
 model Variant {
-  id        String  @id @default(uuid())
-  title     String    // COLOR, SIZE, MATERIAL
-  name      String    // rojo, s, cuero
-  value     String?   // hex, url, null
+  id        String     @id @default(uuid())
+  name      String     // "Rojo", "Talle M", "350 ml"
+  price     Decimal?   @db.Decimal(10, 2) // null = usa el precio base del producto
+  stock     Int        @default(0)
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems CartItem[]
 
-  @@index([title, name])
+  @@unique([productId, name])
   @@index([productId])
 }
 
@@ -96,18 +111,14 @@ model CartItem {
   productId String
   product   Product  @relation(fields: [productId], references: [id])
 
-  // variantId String?
-  // variant   Variant? @relation(fields: [variantId], references: [id])
+  variantId String?
+  variant   Variant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   quantity  Int
 
-  //esto significa: Dentro de un mismo carrito un producto sólo puede existir una vez.
-
-  // @@unique([cartId, productId, variantId])
-  @@unique([cartId, productId])
+  // Dentro de un mismo carrito un producto puede repetirse si cambia la opción elegida.
+  @@unique([cartId, productId, variantId])
 }
-
-//IMPORTANTE: para agregar la variante al cartItem solo tengo que descomentar la relacion de la variante y agregar al @@unique la varianteId
 
 
 enum OrderState {

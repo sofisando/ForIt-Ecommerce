@@ -1,6 +1,8 @@
 import { ArrowLeft, PackageX, Pencil } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AddToCartButton } from "@/features/cart/components/AddToCartButton";
+import { FavoriteButton } from "@/features/favorites/components/FavoriteButton";
 import { useAuth } from "@/features/auth/use-auth";
 import { ApiError, getErrorMessage } from "@/shared/api/client";
 import { formatDiscountValue, formatMoney } from "@/shared/lib/format";
@@ -17,6 +19,28 @@ export function ProductDetailPage() {
   const { user } = useAuth();
   const productQuery = useProduct(id);
   const categoriesQuery = useCategories();
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const variants = productQuery.data?.variants ?? [];
+
+    if (variants.length === 0) {
+      setSelectedVariantId(null);
+      return;
+    }
+
+    setSelectedVariantId((current) => {
+      if (current && variants.some((variant) => variant.id === current)) {
+        return current;
+      }
+
+      const preferred =
+        variants.find((variant) => variant.stock > 0) ?? variants[0];
+      return preferred?.id ?? null;
+    });
+  }, [productQuery.data]);
 
   const backLink = (
     <Link
@@ -84,6 +108,23 @@ export function ProductDetailPage() {
     (category) => category.id === product.categoryId,
   )?.name;
   const isAdmin = user?.role === "ADMIN";
+  const variants = product.variants ?? [];
+  const selectedVariant =
+    variants.find((variant) => variant.id === selectedVariantId) ??
+    variants[0] ??
+    null;
+  const displayPrice = selectedVariant
+    ? selectedVariant.finalPrice
+    : product.finalPrice ?? product.price;
+  const originalPrice = selectedVariant
+    ? selectedVariant.price ?? product.price
+    : product.price;
+  const displayDiscount = selectedVariant
+    ? selectedVariant.discount
+    : product.discount;
+  const displayStock = selectedVariant
+    ? selectedVariant.stock
+    : product.stock;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -107,33 +148,79 @@ export function ProductDetailPage() {
           </h1>
           <div className="mt-4 flex flex-wrap items-baseline gap-3">
             <p className="text-3xl font-bold text-ink-950">
-              {formatMoney(product.finalPrice ?? product.price)}
+              {formatMoney(displayPrice)}
             </p>
-            {product.discount && (
+            {displayDiscount && (
               <>
-                <p className="text-lg font-medium text-ink-400 line-through">
-                  {formatMoney(product.price)}
-                </p>
+                {originalPrice > displayPrice && (
+                  <p className="text-lg font-medium text-ink-400 line-through">
+                    {formatMoney(originalPrice)}
+                  </p>
+                )}
                 <Badge variant="success">
                   −
                   {formatDiscountValue(
-                    product.discount.type,
-                    product.discount.value,
+                    displayDiscount.type,
+                    displayDiscount.value,
                   )}
                   {" · "}
-                  {product.discount.name}
+                  {displayDiscount.name}
                 </Badge>
               </>
             )}
           </div>
-          {product.stock > 0 ? (
+          {displayStock > 0 ? (
             <p className="mt-1 text-sm text-ink-500">
-              Stock disponible: {product.stock}
+              Stock disponible: {displayStock}
             </p>
           ) : (
             <Badge variant="danger" className="mt-2 w-fit">
               Sin stock
             </Badge>
+          )}
+
+          {variants.length > 0 && (
+            <div className="mt-6">
+              <p
+                id="variant-selector-label"
+                className="text-sm font-semibold text-ink-800"
+              >
+                Elegí una opción
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="variant-selector-label"
+                className="mt-2 flex flex-wrap gap-2"
+              >
+                {variants.map((variant) => {
+                  const isSelected = selectedVariant?.id === variant.id;
+                  const outOfStock = variant.stock <= 0;
+
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={outOfStock}
+                      onClick={() => setSelectedVariantId(variant.id)}
+                      className={`rounded-xl border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isSelected
+                          ? "border-brand-600 bg-brand-50 text-brand-800"
+                          : "border-line bg-surface text-ink-700 hover:border-ink-300"
+                      }`}
+                    >
+                      <span>{variant.name}</span>
+                      <span className="ml-1.5 text-xs font-normal text-ink-500">
+                        {outOfStock
+                          ? "Sin stock"
+                          : formatMoney(variant.finalPrice)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           <div className="mt-6 border-t border-line pt-6">
@@ -163,9 +250,16 @@ export function ProductDetailPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <AddToCartButton productId={product.id} stock={product.stock} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <AddToCartButton
+                    productId={product.id}
+                    variantId={selectedVariant?.id ?? null}
+                    stock={displayStock}
+                  />
+                  <FavoriteButton product={product} variant="button" />
+                </div>
                 <p className="text-xs text-ink-500">
-                  El carrito queda guardado en tu cuenta.
+                  El carrito y tus favoritos quedan guardados en tu cuenta.
                 </p>
               </div>
             )}

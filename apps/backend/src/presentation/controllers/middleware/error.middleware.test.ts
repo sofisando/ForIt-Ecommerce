@@ -15,12 +15,14 @@ import {
   InvalidDiscountError,
   InvalidImageError,
   InvalidOrderStateError,
+  InvalidVariantError,
   OrderNotFoundError,
   PasswordReuseError,
   ProductNotFoundError,
   UnauthorizedError,
   UserAlreadyExistsError,
   UserNotFoundError,
+  VariantNotFoundError,
 } from "@forit/domain";
 import type { Request, Response } from "express";
 import { describe, expect, test, vi } from "vitest";
@@ -36,6 +38,7 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new CartItemNotFoundError())).toEqual({ status: 404, message: "Product not in cart" });
     expect(mapDomainError(new OrderNotFoundError())).toEqual({ status: 404, message: "Order not found" });
     expect(mapDomainError(new DiscountNotFoundError())).toEqual({ status: 404, message: "Discount not found" });
+    expect(mapDomainError(new VariantNotFoundError())).toEqual({ status: 404, message: "Variant not found" });
   });
 
   test("maps already exists errors to 409", () => {
@@ -66,6 +69,10 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new InvalidImageError("Image is required"))).toEqual({
       status: 400,
       message: "Image is required",
+    });
+    expect(mapDomainError(new InvalidVariantError("Variant selection is required"))).toEqual({
+      status: 400,
+      message: "Variant selection is required",
     });
   });
 

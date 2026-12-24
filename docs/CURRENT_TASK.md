@@ -2,61 +2,96 @@
 
 ## Objetivo
 
-Fase 4 — Imágenes: proveedor Cloudinary aprobado, subida de imágenes desde el admin de productos con preview y URL manual de respaldo, manteniendo `Product.imageUrl` como contrato y sin migración de base de datos. Los cambios de Fase 4 se commitearon y se pushearon a `origin/add_frontend` el 2026-12-23.
+Fase 5 — Extras:
+- **5.1 Favoritos:** implementado y verificado en local (2026-12-23).
+- **5.2 Variantes:** implementado y verificado en local (2026-12-23): una sola opción seleccionable por producto, con stock propio y precio propio opcional (fallback al precio base del producto).
+- **Reviews/valoraciones y dashboard analítico:** postergados según pedido de la usuaria.
+
+Los cambios de Fase 5 (favoritos + variantes) quedaron incorporados a `add_frontend`.
 
 ## Estado de la rama y el entorno (2026-12-23)
 
-- Rama `add_frontend`; Fase 4 commiteada y pusheada a `origin/add_frontend` (commits en inglés: backend/dominio, frontend y docs/config). Push anterior de referencia: Fase 3 en `03a2a95`.
-- Desarrollo local con PostgreSQL local `for_it`/`sofi`; Fase 4 no agregó columnas ni migraciones.
-- Credenciales Cloudinary cargadas localmente en `.dev.env` y `.env` (ignorados por git; no se versionan).
-- Dependencias agregadas al backend (aprobadas por la usuaria): `cloudinary` y `multer`; dev `@types/multer`. Frontend sin dependencias nuevas.
+- Rama `add_frontend`; Fase 4 commiteada en `6e80ccb` y Fase 5 (favoritos + variantes) incorporada el 2026-12-24.
+- Desarrollo local con PostgreSQL local `for_it`/`sofi`.
+- Migraciones locales aplicadas: `20261224010920_fase5_favorites` (tabla `Favorite`) y `20261224020000_fase5_variants` (columnas `Variant.price/stock`, `CartItem.variantId`, índices únicos y FKs). Prisma Client regenerado.
+- Docker/PostgreSQL 17/roles `forit_*` siguen pospuestos; ambas migraciones de Fase 5 quedan pendientes en Docker.
 - Hay servidores de desarrollo locales levantados en terminales de la usuaria (backend watch en puerto 3000 y Vite en 5173); no se cerraron.
-- Docker/PostgreSQL 17/roles `forit_*` siguen pospuestos. `docker-compose.yml` ya pasa `CLOUDINARY_*` al backend desde `.env`.
 
-## Implementado
+## Implementado — Favoritos (5.1)
 
 ### Dominio (`@forit/domain`)
 
-- `domain/src/services/image-storage.ts`: contrato `ImageStorage.uploadImage({ data, mimeType })`, `MAX_IMAGE_SIZE_BYTES = 5 MB`, MIME permitidos (`image/jpeg`, `image/png`, `image/webp`), `detectImageMimeType` (firma real JPEG/PNG/WebP) y `validateImageUpload` (no vacío, tamaño, MIME y coincidencia con la firma). Sin dependencia de Express/Prisma/Cloudinary.
-- Errores nuevos en `types-errors.ts`: `InvalidImageError`, `ImageUploadError`, `ImageStorageNotConfiguredError`.
+- `domain/src/entities/favorite.ts`: entidad `Favorite` (`userId`, `productId`, `createdAt`).
+- `domain/src/repos/favorite-repository.ts`: `FavoriteRepository` (`getByUserId`, `findByUserAndProduct`, `save`, `deleteByUserAndProduct`).
 
 ### Backend
 
-- Caso de uso `application/use-cases/upload/uploadImage.ts`: exige `actor.role === ADMIN`, valida el archivo y delega en `ImageStorage`; devuelve `UploadImageResponseDTO { url }`.
-- Adapter `infra/services/cloudinary-image-storage.ts`: `CloudinaryImageStorage` sube en memoria con `upload_stream` a la carpeta `forit/products`, limita a 1200×1200 (`crop: limit`) y arma la URL segura con `quality: auto` y `fetch_format: auto` (`q_auto,f_auto`). `UnconfiguredImageStorage` se usa cuando faltan credenciales: el backend arranca normal y el endpoint responde `503`.
-- `infra/container/services.ts`: instancia compartida `imageStorage`.
-- Presentación: `POST /uploads/images` (auth + `requireRole(ADMIN)` + multer memoryStorage con 1 archivo y límite 5 MB + controller). El middleware traduce errores de multer a `InvalidImageError` (tamaño, campo inesperado, etc.); el controller rechaza archivo faltante y pasa `buffer`, `mimetype` y `size`.
-- `errorHandler`: `InvalidImageError` → 400 con mensaje, `ImageUploadError` → 502 `"Image upload failed"`, `ImageStorageNotConfiguredError` → 503 `"Image storage is not configured"`; los 5xx mapeados se loguean.
-- Variables nuevas: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` en `.dev.env` (local) y `.env` (Docker). `.example.env` actualizado.
-- Mock de storage para tests: `infra/services/mocks/mock-image-storage.ts`.
+- Prisma: modelo `Favorite` con `@@unique([userId, productId])`, índice `(userId, createdAt)` y FK `onDelete: Cascade` a `User`/`Product`; relaciones `favorites` en ambos. Migración `20261224010920_fase5_favorites`.
+- `infra/repos/favorite-repo-implementation.ts` + `infra/mappers/favorite.mapper.ts`; `favoriteRepository` en `infra/container/repositories.ts`.
+- Use cases `application/use-cases/favorite/`: `listFavorites`, `addFavorite`, `removeFavorite` (solo `CLIENT`, alta/baja idempotentes, `404` si el producto no existe).
+- Presentación: `favorite.controller.ts`, `favorite.routes.ts`, `favorite.schema.ts`; montado `/favorites` en `index.ts`.
+  - `GET /favorites` (CLIENT) → `{ items: ProductResponseDTO[], total }` con mejor oferta activa calculada en controller.
+  - `POST /favorites/:productId` (CLIENT) → `201 { productId, createdAt }` / `404`.
+  - `DELETE /favorites/:productId` (CLIENT) → `204`.
 
 ### Frontend (`apps/frontend`)
 
-- `shared/api/client.ts`: `request` acepta `formData` y `timeoutMs`; `api.postForm` envía `multipart/form-data` sin forzar `Content-Type: application/json`.
-- `features/admin/products/api.ts` y `hooks/use-product-mutations.ts`: `uploadProductImage(file)` hacia `POST /uploads/images` (timeout 30 s) y hook `useUploadProductImage`.
-- `ProductFormPage`: bloque de imagen con input de archivo (`image/jpeg,image/png,image/webp`), validación cliente (`validateImageFile` en `schemas.ts`: tipo, vacío, 5 MB), estado “Subiendo...”, preview con `ProductImage`, botón “Quitar imagen”, campo de URL manual como alternativa y mensajes específicos para 502/503. La URL devuelta se carga en `imageUrl` y se persiste al guardar el producto.
-- Tests nuevos/ampliados: `features/admin/products/schemas.test.ts` (validación de archivo) y `shared/api/client.test.ts` (`postForm` multipart).
+- `features/favorites/api.ts`, `hooks/use-favorites.ts` (toggle optimista con rollback e invalidación), `components/FavoriteButton.tsx` (oculto para ADMIN; anónimo va a login con `from`), `pages/FavoritesPage.tsx`.
+- `ProductCard` con corazón superpuesto; `ProductDetailPage` con botón de favoritos.
+- `app/routes.tsx`: `/favoritos` protegida para CLIENT; `features/auth/routing.ts`: `canAccess` contempla `/favoritos`.
+- Navbar (`PublicLayout`) y `UserMenu`: links de favoritos para CLIENT; `queryKeys.favorites`.
+
+## Implementado — Variantes (5.2)
+
+### Dominio (`@forit/domain`)
+
+- `domain/src/entities/variant.ts`: `Variant` (`name`, `price: Money | null`, `stock`, `productId`), validaciones de nombre/stock/precio; `variantMock`.
+- `domain/src/errors/types-errors.ts`: `VariantNotFoundError`, `InvalidVariantError`.
+- `domain/src/repos/variant-repository.ts`: `VariantRepository` (`getByIds`, `getByProductId`, `getByProductIds`, `getAll`, `save`, `delete`).
+- `Cart`/`CartItem`: identidad de línea por `productId` + `variantId`; `Order`/`ProductInOrder`: snapshot `variant?: { id, name }`.
+- `domain/src/services/discount-pricing.ts`: `variantId` en líneas; el descuento se calcula sobre el precio efectivo de la opción.
+
+### Backend
+
+- Prisma: `Variant` `{ name, price Decimal(10,2)?, stock Int @default(0), productId }` con unique `(productId, name)` y FK cascade; `CartItem.variantId` nullable con relación cascade y unique `(cartId, productId, variantId)`. Migración `20261224020000_fase5_variants` aplicada en local y Prisma Client regenerado.
+- `VariantMapper`, `VariantRepositoryPrisma` y `variantRepository` en el container; mock de tests `mock-variant-repo.ts`.
+- Productos: DTOs de entrada/salida con `variants`; `ProductMapper.toResponseDTO` devuelve por opción `price`, `effectivePrice`, `finalPrice`, `discount`, `stock` y en el producto suma de stock y `finalPrice` de la opción más barata. `createProduct`/`updateProduct` validan nombres únicos y sincronizan opciones (crear/actualizar/eliminar); schema zod valida `variants` (máx. 50).
+- `resolveProductVariant`: si el producto tiene variantes exige `variantId` (`400 InvalidVariantError`), valida pertenencia (`404 VariantNotFoundError`) y resuelve precio (`variant.price ?? product.price`) y stock de la variante.
+- Carrito: `addItemToCart`, `updateCartItemQuantity`, `removeCartItem`, `clearCart`, `getCartByUserId`, `applyCoupon`, `removeCouponFromCart` reciben `variantRepository`; endpoints aceptan `variantId` (query en `DELETE /carts/removeItem/:productId`); `cart-response` devuelve `variantId`/`variant` cuando corresponde.
+- Checkout/pedidos: valida variante y stock; `checkout` guarda `variant` en el snapshot; `OrderRepositoryPrisma.createFromCart` descuenta stock de la variante (o del producto si no hay variante); `updateState(CANCELED)` repone stock de la variante; `OrderMapper` parsea el snapshot. Productos sin variantes conservan el comportamiento anterior.
+- Error middleware: `VariantNotFoundError` → `404`, `InvalidVariantError` → `400`.
+
+### Frontend (`apps/frontend`)
+
+- Tipos `ProductVariant`, `ItemVariantSnapshot` y variante en `Product`, `CartItem` y `OrderItem`.
+- `ProductDetailPage`: selector `radiogroup` de opciones con precio/stock en vivo, selección inicial de la primera opción con stock, precio original/descuento por opción y envío de `variantId` a `AddToCartButton`.
+- `ProductCard`: muestra “Desde” el precio de la opción más barata cuando hay variantes.
+- Carrito: `api.ts`/`use-cart.ts` envían `variantId` en add/update/remove; `CartPage` usa key y acciones por `productId` + variante, muestra “Opción: …” y labels accesibles con variante.
+- Admin de productos: `schemas.ts` valida filas de opciones (nombre único, precio opcional vacío = precio base, stock entero ≥ 0); `ProductFormPage` usa `useFieldArray` para agregar/quitar opciones y envía `variants` en create/update; `api.ts` tipa `ProductVariantInput`.
+- `OrderItemsList`: key por `productId` + variante y muestra `· nombre variante`.
 
 ## Verificación (2026-12-23)
 
 - `pnpm --filter @forit/domain build`: **OK**.
 - `pnpm --filter backend build`: **OK**.
-- `pnpm --filter backend test -- --run`: **107 tests passed en 26 archivos** (incluye `upload/uploadImage.test.ts` y nuevos casos de `error.middleware.test.ts`).
-- Smoke de API local contra el backend existente en puerto 3000 (`/tmp/opencode/smoke-fase4.mjs`): `401` sin auth; `403` con CLIENT; `400` para archivo faltante, campo incorrecto, SVG, MIME falso (JPEG declarado PNG) y archivo > 5 MB; `503` con PNG válido en el momento del smoke, cuando todavía no había credenciales cargadas. No se modificaron datos de la base.
-- `cd apps/frontend && npx tsc --noEmit`: **OK**.
-- `cd apps/frontend && npm run lint`: **OK**.
-- `cd apps/frontend && npm run test`: **47 tests passed en 8 archivos**.
-- `cd apps/frontend && npm run build`: **OK** (warning conocido de chunk >500 kB y comentarios de zod).
-- Temperatura: la corrida de tests backend llegó a 60 °C y se frenó; se esperó a ≤50 °C y se siguió de a una verificación. El resto se mantuvo ≤57 °C.
+- Backend tests: **120 passed en 28 archivos** (nuevo `variants-fase5.test.ts` con 7 tests: creación con variantes/precio fallback, nombres duplicados/rol, update sync, carrito con líneas por variante/stock/precio, checkout snapshot, respuesta de producto y pricing; más expectativas de errores de variante en middleware).
+- Smoke de API local de variantes (`/tmp/opencode/smoke-variants.mjs`): alta de producto con 2 opciones, respuesta pública con variantes, `400` sin variante, `404` variante inexistente, dos líneas de carrito con precios/stock por opción, actualización de cantidad, `409` por exceso de stock, checkout con snapshot y stock descontado por variante, cancelación con stock repuesto y limpieza de producto/pedido temporales.
+- Smoke de API local `/favorites` (`/tmp/opencode/smoke-favorites.mjs`): 401 anónimo, 403 ADMIN, alta/listado/idempotencia/baja y 404 producto inexistente; favorito de prueba eliminado.
+- Frontend: `npx tsc --noEmit` **OK**, `npm run lint` **OK**, `npm run test` **54 tests passed en 8 archivos** (nuevos casos de schema de variantes, detalle + selector + addToCart con `variantId`, alta y edición admin con opciones conservando ids y render de variante en pedido), `npm run build` **OK** (warning conocido de chunk >500 kB y comentarios de zod).
+- Cloudinary: credenciales cargadas en `.dev.env`/`.env` (ignorados por git) y subida real de imagen verificada por la usuaria en local (2026-12-24).
+- Temperatura: corridas secuenciales controladas; picos ~50–53 °C, sin superar 60 °C.
 
 ## Pendiente / no verificado
 
-- **Subida real a Cloudinary**: credenciales cargadas en `.dev.env`/`.env`; falta reiniciar el backend para que tome las variables y validar una subida real (repetir `/tmp/opencode/smoke-fase4.mjs` con `CLOUDINARY_API_KEY` cargada, que exige `201` + URL de `res.cloudinary.com`, o probar desde el navegador).
-- **Prueba manual en navegador**: `/admin/productos/nuevo` y edición → subir imagen, ver preview, guardar producto, ver imagen en catálogo/detalle; probar quitar imagen y URL manual.
-- **Docker/PostgreSQL 17/roles `forit_*` y migraciones acumuladas**: siguen pendientes; las variables `CLOUDINARY_*` de `.env` ya están conectadas en `docker-compose.yml`.
+- **Prueba manual en navegador:** favoritos y variantes (alta/edición de opciones en admin, selector en detalle, carrito/pedido con variante, stock/checkout/cancelación), además de flujos de fases anteriores.
+- **Reviews y dashboard analítico:** definir más adelante.
+- **Commit/push de Fase 5 (favoritos + variantes):** requiere pedido explícito de la usuaria (seguimiento en inglés).
+- **Docker/PostgreSQL 17/roles `forit_*` y migraciones acumuladas** (`20261224010920_fase5_favorites`, `20261224020000_fase5_variants`): siguen pendientes.
+- **Producción/Cloudinary:** pasar `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en el entorno de deploy (el `.env` local no se commitea).
 - **Fase 0.7:** falta test de integración automatizado con DB; sin e2e ni CI.
 
 ## Próximos pasos
 
-1. Reiniciar el backend con `.dev.env` actualizado y probar subida real a Cloudinary + flujo completo en navegador.
-2. Seguir con Fase 0.7 (test de integración con DB) o Fase 5 (extras) según prioridad.
+1. Probar manualmente favoritos y variantes en navegador contra el backend local.
+2. Si la usuaria lo pide, commitear y pushear Fase 5 en `add_frontend` (mensajes en inglés).
+3. Retomar Docker/PostgreSQL 17 con las migraciones nuevas o seguir con Fase 0.7 (integración con DB) / reviews / dashboard según prioridad.

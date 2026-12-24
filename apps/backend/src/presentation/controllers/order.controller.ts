@@ -4,6 +4,7 @@ import {
   discountRepository,
   orderRepository,
   productRepository,
+  variantRepository,
 } from "@infra/container/repositories.js";
 import { OrderMapper } from "@infra/mappers/order.mapper.js";
 import {
@@ -34,6 +35,7 @@ export const checkoutController = async (req: Request, res: Response) => {
       productRepository,
       orderRepository,
       discountRepository,
+      variantRepository,
     },
     { actor },
   );

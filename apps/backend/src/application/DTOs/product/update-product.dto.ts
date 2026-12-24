@@ -1,3 +1,5 @@
+import type { UpdateProductVariantDTO } from "./variant.dto.js";
+
 export interface UpdateProductDTO {
   name?: string | undefined;
   description?: string | undefined;
@@ -5,4 +7,5 @@ export interface UpdateProductDTO {
   price?: number | undefined;
   stock?: number | undefined;
   categoryId?: string | undefined;
+  variants?: UpdateProductVariantDTO[] | undefined;
 }

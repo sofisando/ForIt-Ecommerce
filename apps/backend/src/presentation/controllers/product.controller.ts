@@ -1,5 +1,4 @@
 import { Request, Response } from "express";
-import { findBestOfferForItem } from "@forit/domain";
 import {
   createProduct,
   deleteProduct,
@@ -10,6 +9,7 @@ import {
 import {
   discountRepository,
   productRepository,
+  variantRepository,
 } from "@infra/container/repositories.js";
 import { ProductMapper } from "@infra/mappers/product.mapper.js";
 import {
@@ -32,20 +32,24 @@ export const getProductsController = async (req: Request, res: Response) => {
 
   const now = new Date();
   const discounts = await discountRepository.getActiveAt(now);
+  const productIds = result.items.map((product) => product.id);
+  const variants = await variantRepository.getByProductIds(productIds);
+  const variantsByProduct = new Map<string, typeof variants>();
+
+  for (const variant of variants) {
+    const list = variantsByProduct.get(variant.productId) ?? [];
+    list.push(variant);
+    variantsByProduct.set(variant.productId, list);
+  }
 
   res.status(200).json({
     ...result,
     items: result.items.map((product) =>
-      ProductMapper.toResponseDTO(
-        product,
-        findBestOfferForItem({
-          discounts,
-          productId: product.id,
-          categoryId: product.categoryId,
-          unitPrice: product.price.toNumber(),
-          now,
-        }),
-      ),
+      ProductMapper.toResponseDTO(product, {
+        variants: variantsByProduct.get(product.id) ?? [],
+        discounts,
+        now,
+      }),
     ),
   });
 };
@@ -57,15 +61,15 @@ export const getProductByIdController = async (req: Request, res: Response) => {
 
   const now = new Date();
   const discounts = await discountRepository.getActiveAt(now);
-  const bestOffer = findBestOfferForItem({
-    discounts,
-    productId: product.id,
-    categoryId: product.categoryId,
-    unitPrice: product.price.toNumber(),
-    now,
-  });
+  const variants = await variantRepository.getByProductId(product.id);
 
-  res.status(200).json(ProductMapper.toResponseDTO(product, bestOffer));
+  res.status(200).json(
+    ProductMapper.toResponseDTO(product, {
+      variants,
+      discounts,
+      now,
+    }),
+  );
 };
 
 // --------------------------- # protected endpoints # ------------------------------
@@ -84,21 +88,22 @@ export const createProductController = async (req: Request, res: Response) => {
   const product = await createProduct(
     {
       productRepository,
+      variantRepository,
     },
     { actor, dto },
   );
 
   const now = new Date();
   const discounts = await discountRepository.getActiveAt(now);
-  const bestOffer = findBestOfferForItem({
-    discounts,
-    productId: product.id,
-    categoryId: product.categoryId,
-    unitPrice: product.price.toNumber(),
-    now,
-  });
+  const variants = await variantRepository.getByProductId(product.id);
 
-  res.status(201).json(ProductMapper.toResponseDTO(product, bestOffer));
+  res.status(201).json(
+    ProductMapper.toResponseDTO(product, {
+      variants,
+      discounts,
+      now,
+    }),
+  );
 };
 
 export const deleteProductController = async (req: Request, res: Response) => {
@@ -129,19 +134,19 @@ export const updateProductController = async (req: Request, res: Response) => {
   const dto = updateProductSchema.parse(req.body);
 
   const updatedProduct = await updateProduct(
-    { productRepository },
+    { productRepository, variantRepository },
     { actor, id, dto },
   );
 
   const now = new Date();
   const discounts = await discountRepository.getActiveAt(now);
-  const bestOffer = findBestOfferForItem({
-    discounts,
-    productId: updatedProduct.id,
-    categoryId: updatedProduct.categoryId,
-    unitPrice: updatedProduct.price.toNumber(),
-    now,
-  });
+  const variants = await variantRepository.getByProductId(updatedProduct.id);
 
-  res.status(200).json(ProductMapper.toResponseDTO(updatedProduct, bestOffer));
+  res.status(200).json(
+    ProductMapper.toResponseDTO(updatedProduct, {
+      variants,
+      discounts,
+      now,
+    }),
+  );
 };

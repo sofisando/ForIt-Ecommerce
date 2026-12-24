@@ -12,7 +12,7 @@ export function OrderItemsList({ items }: { items: OrderItem[] }) {
 
         return (
           <li
-            key={item.productId}
+            key={`${item.productId}:${item.variant?.id ?? ""}`}
             className="flex items-center gap-3 px-3 py-2.5"
           >
             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-ink-100">
@@ -21,6 +21,12 @@ export function OrderItemsList({ items }: { items: OrderItem[] }) {
             <div className="min-w-0 flex-1">
               <p className="line-clamp-1 text-sm font-medium text-ink-900">
                 {item.name}
+                {item.variant && (
+                  <span className="font-normal text-ink-500">
+                    {" "}
+                    · {item.variant.name}
+                  </span>
+                )}
               </p>
               <p className="text-xs text-ink-500">
                 {item.quantity} ×{" "}

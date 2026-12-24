@@ -12,6 +12,8 @@ describe("auth routing helpers", () => {
     expect(canAccess("ADMIN", "/carrito")).toBe(false);
     expect(canAccess("CLIENT", "/mi-cuenta")).toBe(true);
     expect(canAccess("ADMIN", "/mi-cuenta")).toBe(false);
+    expect(canAccess("CLIENT", "/favoritos")).toBe(true);
+    expect(canAccess("ADMIN", "/favoritos")).toBe(false);
   });
 
   it("limita /admin a ADMIN", () => {

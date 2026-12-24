@@ -2,12 +2,14 @@ import { UnauthorizedError, UserRole } from "@forit/domain";
 import { describe, expect, test } from "vitest";
 import { createProduct } from "./create-product.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
+import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
 
 describe("createProduct", async () => {
   test("should create a new product", async () => {
     const productRepository = new MockedProductRepository([]);
+    const variantRepository = new MockedVariantRepository();
     const result = await createProduct(
-      { productRepository },
+      { productRepository, variantRepository },
       {
         actor: { userId: "user-1", role: UserRole.ADMIN },
         dto: {
@@ -33,9 +35,10 @@ describe("createProduct", async () => {
 
   test("Should return unauthorized if user is not ADMIN", async () => {
     const productRepository = new MockedProductRepository([]);
+    const variantRepository = new MockedVariantRepository();
     await expect(
       createProduct(
-        { productRepository },
+        { productRepository, variantRepository },
         {
           actor: { userId: "user-2", role: UserRole.CLIENT },
           dto: {

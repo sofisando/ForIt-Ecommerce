@@ -9,6 +9,7 @@ export interface DiscountableCartItem {
   categoryId: string;
   quantity: number;
   unitPrice: number;
+  variantId?: string | null;
 }
 
 export interface AppliedItemDiscount {
@@ -21,6 +22,7 @@ export interface AppliedItemDiscount {
 
 export interface PricedCartItem {
   productId: string;
+  variantId: string | null;
   categoryId: string;
   quantity: number;
   originalUnitPrice: number;
@@ -129,6 +131,7 @@ export function priceCartWithDiscounts(params: {
     if (!bestOffer) {
       return {
         productId: item.productId,
+        variantId: item.variantId ?? null,
         categoryId: item.categoryId,
         quantity: item.quantity,
         originalUnitPrice,
@@ -145,6 +148,7 @@ export function priceCartWithDiscounts(params: {
 
     return {
       productId: item.productId,
+      variantId: item.variantId ?? null,
       categoryId: item.categoryId,
       quantity: item.quantity,
       originalUnitPrice,

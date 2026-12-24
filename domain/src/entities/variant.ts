@@ -1,29 +1,62 @@
+import { InvalidVariantError } from "../errors/types-errors.js";
+import { Money } from "../ValueObjects/Money.js";
 import { Entity } from "../utils/types/entity";
 
 export class Variant extends Entity {
+  private _name: string = "";
+  private _price: Money | null = null;
+  private _stock: number = 0;
+
   constructor(params: {
     id: string;
     productId: string;
-    attribute: {
-      title: string; // "Color" | "Tamaño" | "Material"
-      name: string; // "Rojo" | "S" | "Cuero"
-      value: string | null; // "#ff0000" | URL de imagen | null
-    };
+    name: string;
+    price?: Money | null;
+    stock?: number;
   }) {
     super(params.id);
 
-    if (!params.attribute.title || !params.attribute.name) {
-      throw new Error("Variant attribute is invalid");
-    }
-
     this.productId = params.productId;
-    this.attribute = params.attribute; //carga todo el objeto attribute, que contiene title, name y value
+    this.changeName(params.name);
+    this.changePrice(params.price ?? null);
+    this.changeStock(params.stock ?? 0);
   }
 
   public readonly productId: string;
-  public readonly attribute: {
-    title: string;
-    name: string;
-    value: string | null;
-  };
+
+  get name(): string {
+    return this._name;
+  }
+
+  get price(): Money | null {
+    return this._price;
+  }
+
+  get stock(): number {
+    return this._stock;
+  }
+
+  changeName(name: string): void {
+    const normalized = name.trim();
+
+    if (!normalized) {
+      throw new InvalidVariantError("Variant name is required");
+    }
+
+    this._name = normalized;
+  }
+
+  changePrice(price: Money | null): void {
+    this._price = price;
+  }
+
+  changeStock(stock: number): void {
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new InvalidVariantError(
+        "Variant stock must be a non-negative integer",
+      );
+    }
+
+    this._stock = stock;
+  }
 }

@@ -23,6 +23,7 @@ import { RegisterPage } from "@/features/auth/pages/RegisterPage";
 import { CartPage } from "@/features/cart/pages/CartPage";
 import { CatalogPage } from "@/features/catalog/pages/CatalogPage";
 import { ProductDetailPage } from "@/features/catalog/pages/ProductDetailPage";
+import { FavoritesPage } from "@/features/favorites/pages/FavoritesPage";
 import { CouponsPage } from "@/features/marketing/pages/CouponsPage";
 import { OffersPage } from "@/features/marketing/pages/OffersPage";
 
@@ -50,6 +51,14 @@ export const routes: RouteObject[] = [
             element: (
               <RequireRole roles={["CLIENT"]} fallback="/admin">
                 <CartPage />
+              </RequireRole>
+            ),
+          },
+          {
+            path: "/favoritos",
+            element: (
+              <RequireRole roles={["CLIENT"]} fallback="/admin">
+                <FavoritesPage />
               </RequireRole>
             ),
           },

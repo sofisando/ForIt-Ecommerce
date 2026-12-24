@@ -10,6 +10,7 @@ import {
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
 import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
+import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
 import { describe, expect, test } from "vitest";
 import { addItemToCart } from "./addItemToCart.js";
 import { clearCart } from "./clearCart.js";
@@ -37,6 +38,7 @@ function makeCartRepository(cart: Cart): CartRepository {
 }
 
 const actor = { userId: "user-1", role: UserRole.CLIENT };
+const variantRepository = new MockedVariantRepository();
 
 describe("cart Fase 2 use cases", () => {
   test("adds items, returns the updated cart and validates stock", async () => {
@@ -48,6 +50,7 @@ describe("cart Fase 2 use cases", () => {
       cartRepository: makeCartRepository(cart),
       productRepository,
       discountRepository: new MockedDiscountRepository(),
+      variantRepository,
     };
 
     const result = await addItemToCart(deps, {
@@ -96,6 +99,7 @@ describe("cart Fase 2 use cases", () => {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
           discountRepository: new MockedDiscountRepository(),
+          variantRepository,
         },
         { actor, dto: { productId: "missing", quantity: 1 } },
       ),
@@ -111,6 +115,7 @@ describe("cart Fase 2 use cases", () => {
       cartRepository: makeCartRepository(cart),
       productRepository,
       discountRepository: new MockedDiscountRepository(),
+      variantRepository,
     };
 
     await addItemToCart(deps, {
@@ -149,6 +154,7 @@ describe("cart Fase 2 use cases", () => {
       cartRepository: makeCartRepository(cart),
       productRepository,
       discountRepository: new MockedDiscountRepository(),
+      variantRepository,
     };
 
     await addItemToCart(deps, { actor, dto: { productId: "p1", quantity: 1 } });

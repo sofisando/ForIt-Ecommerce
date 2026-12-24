@@ -7,6 +7,7 @@ import cartRoutes from "./presentation/routes/cart.routes.js"
 import orderRoutes from "./presentation/routes/order.routes.js"
 import discountRoutes from "./presentation/routes/discount.routes.js"
 import uploadRoutes from "./presentation/routes/upload.routes.js"
+import favoriteRoutes from "./presentation/routes/favorite.routes.js"
 import { errorHandler } from "./presentation/controllers/middleware/index.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.use('/carts', cartRoutes)
 app.use('/orders', orderRoutes)
 app.use('/discounts', discountRoutes)
 app.use('/uploads', uploadRoutes)
+app.use('/favorites', favoriteRoutes)
 
 app.use((_req, res) => {
   res.status(404).json({ message: "Route not found" });

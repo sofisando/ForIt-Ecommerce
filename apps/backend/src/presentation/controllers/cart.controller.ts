@@ -3,6 +3,7 @@ import {
   cartRepository,
   discountRepository,
   productRepository,
+  variantRepository,
 } from "@infra/container/repositories.js";
 import { CartMapper } from "@infra/mappers/cart.mapper.js";
 import {
@@ -21,6 +22,7 @@ import {
   applyCouponSchema,
   getCartsQuerySchema,
   removeCartItemParamSchema,
+  removeCartItemQuerySchema,
   updateCartItemSchema,
 } from "@presentation/validation/index.js";
 
@@ -60,7 +62,12 @@ export const getCartByUserIdController = async (req: Request, res: Response) => 
   }
 
   const cart = await getCartByUserId(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor },
   );
   res.status(200).json(cart);
@@ -97,7 +104,12 @@ export const addItemToCartController = async (req: Request, res: Response) => {
   const dto = addItemToCartSchema.parse(req.body);
 
   const cart = await addItemToCart(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor, dto },
   );
 
@@ -116,7 +128,12 @@ export const updateCartItemController = async (req: Request, res: Response) => {
   const dto = updateCartItemSchema.parse(req.body);
 
   const cart = await updateCartItemQuantity(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor, dto },
   );
 
@@ -133,10 +150,16 @@ export const removeCartItemController = async (req: Request, res: Response) => {
   }
 
   const { productId } = removeCartItemParamSchema.parse(req.params);
+  const { variantId } = removeCartItemQuerySchema.parse(req.query);
 
   const cart = await removeCartItem(
-    { cartRepository, productRepository, discountRepository },
-    { actor, dto: { productId } },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
+    { actor, dto: { productId, variantId } },
   );
 
   res.status(200).json(cart);
@@ -152,7 +175,12 @@ export const clearCartController = async (req: Request, res: Response) => {
   }
 
   const cart = await clearCart(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor },
   );
 
@@ -170,7 +198,12 @@ export const applyCouponController = async (req: Request, res: Response) => {
 
   const dto = applyCouponSchema.parse(req.body);
   const cart = await applyCoupon(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor, dto },
   );
 
@@ -187,7 +220,12 @@ export const removeCouponController = async (req: Request, res: Response) => {
   }
 
   const cart = await removeCouponFromCart(
-    { cartRepository, productRepository, discountRepository },
+    {
+      cartRepository,
+      productRepository,
+      discountRepository,
+      variantRepository,
+    },
     { actor },
   );
 

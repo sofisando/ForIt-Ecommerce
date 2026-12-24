@@ -44,6 +44,13 @@ export class OrderRepositoryPrisma implements OrderRepository {
             }
           : undefined;
 
+      const variantSnapshot: Prisma.InputJsonObject | undefined = product.variant
+        ? {
+            id: product.variant.id,
+            name: product.variant.name,
+          }
+        : undefined;
+
       const snapshot: Prisma.InputJsonObject = {
         productId: product.productId,
         name: product.name,
@@ -51,6 +58,7 @@ export class OrderRepositoryPrisma implements OrderRepository {
         unitPrice: product.price,
         originalUnitPrice: product.originalPrice ?? product.price,
         subtotal: product.subtotal,
+        ...(variantSnapshot ? { variant: variantSnapshot } : {}),
         ...(discountApplied ? { discountApplied } : {}),
       };
 
@@ -161,6 +169,25 @@ export class OrderRepositoryPrisma implements OrderRepository {
   }: CreateOrderFromCartInput): Promise<Order> {
     return this.db.$transaction(async (tx) => {
       for (const product of order.products) {
+        if (product.variant) {
+          const updated = await tx.variant.updateMany({
+            where: {
+              id: product.variant.id,
+              productId: product.productId,
+              stock: { gte: product.quantity },
+            },
+            data: {
+              stock: { decrement: product.quantity },
+            },
+          });
+
+          if (updated.count === 0) {
+            throw new InsufficientStockError(product.productId);
+          }
+
+          continue;
+        }
+
         const updated = await tx.product.updateMany({
           where: {
             id: product.productId,
@@ -228,6 +255,14 @@ export class OrderRepositoryPrisma implements OrderRepository {
       ) {
         for (const item of order.products) {
           if (!item.productId) continue;
+
+          if (item.variant) {
+            await tx.variant.updateMany({
+              where: { id: item.variant.id, productId: item.productId },
+              data: { stock: { increment: item.quantity } },
+            });
+            continue;
+          }
 
           await tx.product.updateMany({
             where: { id: item.productId },

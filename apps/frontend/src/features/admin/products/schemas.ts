@@ -58,6 +58,61 @@ function isValidImageUrl(value: string): boolean {
   }
 }
 
+export const productVariantSchema = z.object({
+  id: z.string().optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Ingresá el nombre de la opción")
+    .max(80, "Máximo 80 caracteres"),
+  price: z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (value === "") return true;
+      const parsed = parsePrice(value);
+      return parsed !== null && parsed > 0;
+    }, "Ingresá un precio mayor a 0 o dejalo vacío")
+    .refine((value) => {
+      if (value === "") return true;
+      const parsed = parsePrice(value);
+      return parsed === null || hasMaxTwoDecimals(parsed);
+    }, "El precio admite hasta 2 decimales"),
+  stock: z
+    .string()
+    .trim()
+    .min(1, "Ingresá el stock disponible")
+    .refine(
+      (value) => parseStock(value) !== null,
+      "Ingresá un número entero mayor o igual a 0",
+    ),
+});
+
+export type ProductVariantFormValues = z.infer<typeof productVariantSchema>;
+
+function validateUniqueVariantNames(
+  variants: { name: string }[],
+  ctx: z.RefinementCtx,
+) {
+  const seen = new Map<string, number>();
+
+  variants.forEach((variant, index) => {
+    const normalized = variant.name.trim().toLowerCase();
+    const previousIndex = seen.get(normalized);
+
+    if (previousIndex !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Los nombres de las opciones deben ser únicos",
+        path: [index, "name"],
+      });
+      return;
+    }
+
+    seen.set(normalized, index);
+  });
+}
+
 export const productSchema = z.object({
   name: z
     .string()
@@ -97,6 +152,11 @@ export const productSchema = z.object({
       "Ingresá un número entero mayor o igual a 0",
     ),
   categoryId: z.string().min(1, "Elegí una categoría"),
+  variants: z
+    .array(productVariantSchema)
+    .max(50, "Máximo 50 opciones")
+    .superRefine(validateUniqueVariantNames)
+    .optional(),
 });
 
 export type ProductFormValues = z.infer<typeof productSchema>;

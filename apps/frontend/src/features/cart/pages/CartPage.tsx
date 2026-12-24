@@ -169,17 +169,26 @@ export function CartPage() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_340px]">
         <ul className="space-y-3">
           {cart.items.map((item) => {
+            const lineVariantId = item.variantId ?? item.variant?.id ?? null;
+            const isSameLine = (variables?: {
+              productId: string;
+              variantId?: string | null;
+            }) =>
+              variables?.productId === item.productId &&
+              (variables?.variantId ?? null) === lineVariantId;
             const isUpdating =
-              updateItem.isPending &&
-              updateItem.variables?.productId === item.productId;
+              updateItem.isPending && isSameLine(updateItem.variables);
             const isRemoving =
-              removeItem.isPending &&
-              removeItem.variables === item.productId;
+              removeItem.isPending && isSameLine(removeItem.variables);
             const outOfStock = item.quantity > item.stock;
+            const variantLabel = item.variant?.name ?? null;
+            const lineLabel = variantLabel
+              ? `${item.name} (${variantLabel})`
+              : item.name;
 
             return (
               <li
-                key={item.productId}
+                key={`${item.productId}:${lineVariantId ?? ""}`}
                 className="flex gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card"
               >
                 <Link
@@ -196,6 +205,11 @@ export function CartPage() {
                   >
                     {item.name}
                   </Link>
+                  {variantLabel && (
+                    <p className="text-xs font-medium text-ink-600">
+                      Opción: {variantLabel}
+                    </p>
+                  )}
                   <p className="text-xs text-ink-500">
                     {item.discount > 0 ? (
                       <>
@@ -231,11 +245,12 @@ export function CartPage() {
                         variant="secondary"
                         size="icon"
                         className="h-8 w-8"
-                        aria-label={`Disminuir cantidad de ${item.name}`}
+                        aria-label={`Disminuir cantidad de ${lineLabel}`}
                         disabled={isUpdating || item.quantity <= 1}
                         onClick={() =>
                           updateItem.mutate({
                             productId: item.productId,
+                            variantId: lineVariantId,
                             quantity: item.quantity - 1,
                           })
                         }
@@ -253,7 +268,7 @@ export function CartPage() {
                         variant="secondary"
                         size="icon"
                         className="h-8 w-8"
-                        aria-label={`Aumentar cantidad de ${item.name}`}
+                        aria-label={`Aumentar cantidad de ${lineLabel}`}
                         disabled={
                           isUpdating ||
                           outOfStock ||
@@ -262,6 +277,7 @@ export function CartPage() {
                         onClick={() =>
                           updateItem.mutate({
                             productId: item.productId,
+                            variantId: lineVariantId,
                             quantity: item.quantity + 1,
                           })
                         }
@@ -273,9 +289,14 @@ export function CartPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                        aria-label={`Eliminar ${item.name}`}
+                        aria-label={`Eliminar ${lineLabel}`}
                         disabled={isRemoving || isUpdating}
-                        onClick={() => removeItem.mutate(item.productId)}
+                        onClick={() =>
+                          removeItem.mutate({
+                            productId: item.productId,
+                            variantId: lineVariantId,
+                          })
+                        }
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>

@@ -18,6 +18,7 @@ import {
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
 import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
+import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
 import { describe, expect, test } from "vitest";
 import { checkout } from "./checkout.js";
 import { getOrderById } from "./getOrderById.js";
@@ -60,6 +61,7 @@ function makeOrderRepository(
 }
 
 const client = { userId: "user-1", role: UserRole.CLIENT };
+const variantRepository = new MockedVariantRepository();
 
 describe("checkout and orders", () => {
   test("creates an order snapshot with total from the cart", async () => {
@@ -77,6 +79,7 @@ describe("checkout and orders", () => {
         cartRepository: makeCartRepository(makeCart()),
         productRepository: new MockedProductRepository([product]),
         discountRepository: new MockedDiscountRepository(),
+        variantRepository,
         orderRepository: makeOrderRepository((input) => {
           captured = input;
           return input.order;
@@ -113,6 +116,7 @@ describe("checkout and orders", () => {
           cartRepository: makeCartRepository(makeCart("", 0)),
           productRepository,
           discountRepository: new MockedDiscountRepository(),
+        variantRepository,
           orderRepository,
         },
         { actor: client },
@@ -125,6 +129,7 @@ describe("checkout and orders", () => {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
           discountRepository: new MockedDiscountRepository(),
+        variantRepository,
           orderRepository,
         },
         { actor: { userId: "admin-1", role: UserRole.ADMIN } },
@@ -137,6 +142,7 @@ describe("checkout and orders", () => {
           cartRepository: makeCartRepository(makeCart()),
           productRepository,
           discountRepository: new MockedDiscountRepository(),
+        variantRepository,
           orderRepository,
         },
         { actor: client },
@@ -149,6 +155,7 @@ describe("checkout and orders", () => {
           cartRepository: makeCartRepository(makeCart("missing", 1)),
           productRepository,
           discountRepository: new MockedDiscountRepository(),
+        variantRepository,
           orderRepository,
         },
         { actor: client },

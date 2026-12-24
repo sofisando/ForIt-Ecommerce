@@ -4,6 +4,7 @@ import {
   type DiscountInOrder,
   type OrderState,
   type ProductInOrder,
+  type VariantInOrder,
 } from "@forit/domain";
 import type { OrderItemResponseDTO, OrderResponseDTO } from "@app/DTOs/index.js";
 import { Prisma } from "@infra/generated/prisma/client.js";
@@ -22,6 +23,7 @@ type OrderItemSnapshot = {
   unitPrice?: number;
   originalUnitPrice?: number;
   subtotal?: number;
+  variant?: VariantInOrder;
   discountApplied?: DiscountInOrder;
 };
 
@@ -43,6 +45,7 @@ export class OrderMapper {
         originalPrice: snapshot.originalUnitPrice ?? unitPrice,
         quantity: item.quantity,
         subtotal: roundMoney(unitPrice * item.quantity),
+        ...(snapshot.variant ? { variant: snapshot.variant } : {}),
         ...(snapshot.discountApplied
           ? { discountApplied: snapshot.discountApplied }
           : {}),
@@ -108,6 +111,7 @@ export class OrderMapper {
           discountApplied: product.discountApplied ?? null,
           quantity: product.quantity,
           subtotal: product.subtotal,
+          ...(product.variant ? { variant: product.variant } : {}),
         }),
       ),
     };

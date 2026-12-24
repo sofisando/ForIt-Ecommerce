@@ -1,4 +1,10 @@
-import { ClipboardList, LogOut, Shield, User as UserIcon } from "lucide-react";
+import {
+  ClipboardList,
+  Heart,
+  LogOut,
+  Shield,
+  User as UserIcon,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { initials } from "@/shared/lib/format";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
@@ -52,12 +58,20 @@ export function UserMenu() {
           </Link>
         </DropdownMenuItem>
         {user.role === "CLIENT" && (
-          <DropdownMenuItem asChild>
-            <Link to="/mis-pedidos">
-              <ClipboardList className="h-4 w-4" aria-hidden="true" />
-              Mis pedidos
-            </Link>
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/favoritos">
+                <Heart className="h-4 w-4" aria-hidden="true" />
+                Mis favoritos
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/mis-pedidos">
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                Mis pedidos
+              </Link>
+            </DropdownMenuItem>
+          </>
         )}
         {user.role === "ADMIN" && (
           <>

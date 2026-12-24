@@ -5,7 +5,7 @@ export class CartItem extends Entity {
     id: string,
     private _productId: string,
     private _quantity: number,
-    // private _variantId?: string,
+    private _variantId: string | null = null,
   ) {
     super(id);
 
@@ -26,9 +26,13 @@ export class CartItem extends Entity {
     return this._quantity;
   }
 
-  // get variantId(): string | undefined {
-  //   return this._variantId;
-  // }
+  get variantId(): string | null {
+    return this._variantId;
+  }
+
+  matches(productId: string, variantId: string | null = null): boolean {
+    return this._productId === productId && this._variantId === variantId;
+  }
 
   increaseQuantity(amount: number): void {
     if (amount <= 0) {

@@ -55,6 +55,25 @@ describe("order discount display", () => {
     expect(screen.getByText(/90,00/)).toBeInTheDocument();
   });
 
+  it("shows the selected variant snapshot on the item", () => {
+    render(
+      <OrderItemsList
+        items={[
+          {
+            ...order.items[0]!,
+            productId: "p2",
+            unitPrice: 140,
+            originalUnitPrice: 140,
+            subtotal: 280,
+            variant: { id: "v-m", name: "Talle M" },
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/Talle M/)).toBeInTheDocument();
+  });
+
   it("shows offer and coupon discount breakdown from snapshots", () => {
     render(<OrderTotals order={order} />);
 

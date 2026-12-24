@@ -6,7 +6,11 @@ export function homeForRole(role: Role): string {
 
 export function canAccess(role: Role, path: string): boolean {
   if (path.startsWith("/admin")) return role === "ADMIN";
-  if (path.startsWith("/carrito") || path.startsWith("/mi-cuenta")) {
+  if (
+    path.startsWith("/carrito") ||
+    path.startsWith("/mi-cuenta") ||
+    path.startsWith("/favoritos")
+  ) {
     return role === "CLIENT";
   }
   return true;

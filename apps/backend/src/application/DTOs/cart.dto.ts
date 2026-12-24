@@ -17,15 +17,18 @@ export interface GetCartsDTO extends PaginationQueryDTO {}
 export interface AddItemToCartDTO {
   productId: string;
   quantity: number;
+  variantId?: string | null | undefined;
 }
 
 export interface UpdateCartItemDTO {
   productId: string;
   quantity: number;
+  variantId?: string | null | undefined;
 }
 
 export interface RemoveCartItemDTO {
   productId: string;
+  variantId?: string | null | undefined;
 }
 
 export interface CartSummaryResponseDTO {
@@ -44,6 +47,11 @@ export interface CartItemDiscountDTO {
   amount: number;
 }
 
+export interface CartItemVariantDTO {
+  id: string;
+  name: string;
+}
+
 export interface CartItemResponseDTO {
   productId: string;
   name: string;
@@ -56,6 +64,8 @@ export interface CartItemResponseDTO {
   subtotal: number;
   discount: number;
   discountApplied: CartItemDiscountDTO | null;
+  variantId?: string | null;
+  variant?: CartItemVariantDTO | null;
 }
 
 export interface CartCouponDTO {

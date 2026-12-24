@@ -17,6 +17,11 @@ export interface OrderItemDiscountDTO {
   amount: number;
 }
 
+export interface OrderItemVariantDTO {
+  id: string;
+  name: string;
+}
+
 export interface OrderItemResponseDTO {
   productId: string;
   name: string;
@@ -27,6 +32,7 @@ export interface OrderItemResponseDTO {
   discountApplied: OrderItemDiscountDTO | null;
   quantity: number;
   subtotal: number;
+  variant?: OrderItemVariantDTO | null;
 }
 
 export interface OrderCouponDTO {

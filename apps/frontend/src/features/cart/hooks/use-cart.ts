@@ -34,9 +34,11 @@ export function useAddToCart() {
     mutationFn: async ({
       productId,
       quantity = 1,
+      variantId = null,
     }: {
       productId: string;
       quantity?: number;
+      variantId?: string | null;
     }) => {
       try {
         await createCart();
@@ -47,7 +49,7 @@ export function useAddToCart() {
         }
       }
 
-      return addItem(productId, quantity);
+      return addItem(productId, quantity, variantId);
     },
     onSuccess: (cart) => {
       queryClient.setQueryData(queryKeys.cart, cart);
@@ -66,10 +68,12 @@ export function useUpdateCartItem() {
     mutationFn: ({
       productId,
       quantity,
+      variantId,
     }: {
       productId: string;
       quantity: number;
-    }) => updateItem(productId, quantity),
+      variantId?: string | null;
+    }) => updateItem(productId, quantity, variantId),
     onSuccess: (cart) => {
       queryClient.setQueryData(queryKeys.cart, cart);
     },
@@ -84,7 +88,13 @@ export function useRemoveCartItem() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (productId: string) => removeItem(productId),
+    mutationFn: ({
+      productId,
+      variantId,
+    }: {
+      productId: string;
+      variantId?: string | null;
+    }) => removeItem(productId, variantId),
     onSuccess: (cart) => {
       queryClient.setQueryData(queryKeys.cart, cart);
       toast.success("Producto eliminado del carrito");

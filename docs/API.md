@@ -55,10 +55,10 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 | Status | Cuándo |
 |---|---|
-| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`), imagen inválida/faltante/demasiado grande (`InvalidImageError`) |
+| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`), variante inválida/faltante (`InvalidVariantError`, p. ej. producto con opciones sin `variantId`), imagen inválida/faltante/demasiado grande (`InvalidImageError`) |
 | `401` | Falta/invalidación de autenticación, contraseña incorrecta |
 | `403` | Usuario autenticado sin permiso para el rol (incluye `UnauthorizedError` de use cases) |
-| `404` | Usuario/producto/categoría/carrito/ítem de carrito/pedido/descuento no encontrado, o ruta inexistente |
+| `404` | Usuario/producto/categoría/variante/carrito/ítem de carrito/pedido/descuento no encontrado, o ruta inexistente |
 | `409` | Usuario/categoría/carrito ya existente, stock insuficiente, o código de descuento duplicado |
 | `500` | Error inesperado (se loguea en consola; no se exponen detalles) |
 | `502` | Falló la subida al proveedor de imágenes (`ImageUploadError`) |
@@ -83,11 +83,29 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
     "value": 20
   },
   "stock": 12,
-  "categoryId": "uuid"
+  "categoryId": "uuid",
+  "variants": [
+    {
+      "id": "uuid-variante",
+      "name": "Talle M",
+      "price": 1399.99,
+      "effectivePrice": 1399.99,
+      "finalPrice": 1119.99,
+      "discount": {
+        "id": "uuid",
+        "name": "20% en Notebooks",
+        "type": "PERCENTAGE",
+        "value": 20
+      },
+      "stock": 4
+    }
+  ]
 }
 ```
 
-`finalPrice` es el precio con la mejor oferta automática vigente para el producto (si no hay oferta, igual a `price`). `discount` es el resumen de esa oferta o `null`; los cupones no se reflejan en el catálogo, solo en carrito/checkout.
+- Sin variantes: `variants: []`; `stock` es el stock base, `finalPrice`/`discount` se calculan sobre `price`.
+- Con variantes: cada opción tiene su propio `stock`; `price` puede ser `null` (hereda el precio base del producto) o un precio propio; `effectivePrice` es el precio antes de ofertas y `finalPrice`/`discount` aplican la mejor oferta automática vigente sobre ese precio. En el producto, `stock` es la suma del stock de sus opciones y `finalPrice`/`discount` reflejan la opción más barata.
+- `stock` y `finalPrice` son siempre calculados por el backend; los cupones no se reflejan en el catálogo, solo en carrito/checkout.
 
 ### CategoryResponseDTO
 
@@ -158,7 +176,9 @@ Nunca incluye `passwordHash` ni `DNI`.
         "type": "PERCENTAGE",
         "value": 20,
         "amount": 260.00
-      }
+      },
+      "variantId": "uuid-variante",
+      "variant": { "id": "uuid-variante", "name": "Talle M" }
     }
   ],
   "createdAt": "2026-12-19T00:00:00.000Z",
@@ -166,7 +186,7 @@ Nunca incluye `passwordHash` ni `DNI`.
 }
 ```
 
-Los precios y descuentos siempre los calcula el backend: primero la mejor oferta automática por ítem (sin acumular ofertas entre sí) y luego el cupón (uno por pedido) sobre el subtotal ya con ofertas. Si el cupón guardado en el carrito dejó de estar vigente o de aplicar, la respuesta lo expone en `couponCode` con `coupon: null` y sin descuento; `checkout` en ese caso falla con `InvalidCouponError` (`400`).
+Los precios y descuentos siempre los calcula el backend: primero la mejor oferta automática por ítem (sin acumular ofertas entre sí) y luego el cupón (uno por pedido) sobre el subtotal ya con ofertas. Si el cupón guardado en el carrito dejó de estar vigente o de aplicar, la respuesta lo expone en `couponCode` con `coupon: null` y sin descuento; `checkout` en ese caso falla con `InvalidCouponError` (`400`). En ítems con variante, `originalPrice`/`price`/`stock` corresponden a la opción elegida (`variantId`/`variant` solo aparecen cuando hay variante).
 
 ### OrderResponseDTO
 
@@ -207,13 +227,14 @@ Los precios y descuentos siempre los calcula el backend: primero la mejor oferta
         "amount": 760.00
       },
       "quantity": 2,
-      "subtotal": 3039.98
+      "subtotal": 3039.98,
+      "variant": { "id": "uuid-variante", "name": "Talle M" }
     }
   ]
 }
 ```
 
-Los campos de descuento son snapshots persistidos al hacer checkout: siguen visibles aunque la regla se modifique o elimine después. `coupon` guarda nombre/tipo/valor/monto del cupón aplicado (o `null`).
+Los campos de descuento y la variante (`variant: { id, name }`) son snapshots persistidos al hacer checkout: siguen visibles aunque la regla o la opción se modifiquen/eliminen después. `variant` se omite en ítems sin opción. `coupon` guarda nombre/tipo/valor/monto del cupón aplicado (o `null`).
 
 Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
 
@@ -258,7 +279,11 @@ Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
   "imageUrl": "https://example.com/imagen.jpg",
   "price": 1299.99,
   "stock": 10,
-  "categoryId": "uuid"
+  "categoryId": "uuid",
+  "variants": [
+    { "name": "Talle S", "price": null, "stock": 3 },
+    { "name": "Talle M", "price": 1399.99, "stock": 5 }
+  ]
 }
 ```
 
@@ -267,8 +292,9 @@ Reglas de validación destacadas:
 - `description`: requerido, hasta 2000 caracteres.
 - `imageUrl`: requerido; puede ser vacío (`""`) o una URL válida (`http`/`https` u otra parseable por `URL.canParse`).
 - `price`: número finito, mayor a `0`, máximo 2 decimales.
-- `stock`: entero `>= 0`; opcional al crear (default `0`) y editable por `PATCH`.
+- `stock`: entero `>= 0`; opcional al crear (default `0`) y editable por `PATCH`. Cuando el producto tiene variantes, el stock disponible para la venta es el de cada variante (el stock base queda ignorado).
 - `categoryId`: requerido.
+- `variants`: opcional (hasta 50 opciones). Cada opción tiene `name` (requerido, hasta 80 caracteres, único por producto sin distinguir mayúsculas), `price` (precio propio opcional; `null`, `undefined` o vacío en el form hereda el precio base) y `stock` (entero `>= 0`). En `PATCH`, enviar `variants` reemplaza el conjunto: las opciones con `id` se actualizan, las que no lo tienen se crean y las omitidas se eliminan (`404` si un `id` no pertenece al producto). Si el producto tiene variantes, el cliente debe elegir una para agregarlo al carrito.
 - `PATCH`: todos los campos son opcionales, pero se exige al menos uno.
 - Filtros: `search` busca en nombre y descripción (case-insensitive); `minPrice` no puede ser mayor que `maxPrice`.
 
@@ -315,9 +341,9 @@ Validaciones destacadas:
 |---|---|---|---|---|
 | `GET` | `/carts` | `ADMIN` | query: `page`, `limit` | `200` paginado de `CartSummaryResponseDTO` |
 | `POST` | `/carts/create` | `CLIENT` | — | `201` `CartSummaryResponseDTO` / `409` |
-| `POST` | `/carts/addItem` | `CLIENT` | body `{ productId, quantity }` | `200` `CartResponseDTO` / `404` / `409` |
-| `PATCH` | `/carts/updateItem` | `CLIENT` | body `{ productId, quantity }` | `200` `CartResponseDTO` / `404` / `409` |
-| `DELETE` | `/carts/removeItem/:productId` | `CLIENT` | param `productId` | `200` `CartResponseDTO` / `404` |
+| `POST` | `/carts/addItem` | `CLIENT` | body `{ productId, quantity, variantId? }` | `200` `CartResponseDTO` / `400` / `404` / `409` |
+| `PATCH` | `/carts/updateItem` | `CLIENT` | body `{ productId, quantity, variantId? }` | `200` `CartResponseDTO` / `400` / `404` / `409` |
+| `DELETE` | `/carts/removeItem/:productId` | `CLIENT` | param `productId`, query opcional `variantId` | `200` `CartResponseDTO` / `404` |
 | `POST` | `/carts/clear` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
 | `POST` | `/carts/applyCoupon` | `CLIENT` | body `{ code }` | `200` `CartResponseDTO` / `400` / `404` |
 | `DELETE` | `/carts/removeCoupon` | `CLIENT` | — | `200` `CartResponseDTO` / `404` |
@@ -325,11 +351,13 @@ Validaciones destacadas:
 
 - `productId`: requerido.
 - `quantity`: entero mayor a `0`.
+- `variantId`: opcional/`null` en productos sin variantes. Si el producto tiene variantes es obligatorio (`400 InvalidVariantError` si falta); debe pertenecer al producto (`404 VariantNotFoundError` si no existe). Cada combinación producto + variante es una línea distinta del carrito; los ítems sin variante se identifican solo por `productId`.
 - Un usuario puede tener un solo carrito (`409` si ya existe).
 - `getByUserId` devuelve `404` si el usuario todavía no tiene carrito.
-- `addItem` verifica que el producto exista (`404`) y que la cantidad resultante no supere el stock (`409`); devuelve el carrito actualizado.
-- `updateItem` reemplaza la cantidad del ítem; producto fuera del carrito → `404`; cantidad mayor al stock → `409`; devuelve el carrito actualizado.
-- `removeItem` elimina el ítem indicado; si no está en el carrito → `404`; devuelve el carrito actualizado.
+- `addItem` verifica que el producto/variante exista (`404`) y que la cantidad resultante no supere el stock de la variante o del producto (`409`); devuelve el carrito actualizado.
+- `updateItem` reemplaza la cantidad del ítem (misma identidad `productId` + `variantId`); ítem fuera del carrito → `404`; cantidad mayor al stock → `409`; devuelve el carrito actualizado.
+- `removeItem` elimina el ítem indicado por `productId` y `variantId` (query); si no está en el carrito → `404`; devuelve el carrito actualizado.
+- Precio y stock de cada línea con variante salen de la variante (precio propio o precio base como fallback), no del stock base del producto.
 - `clear` deja el carrito sin ítems (sin borrar el carrito) y devuelve `CartResponseDTO` vacío (también quita el cupón guardado).
 - Los ítems del carrito incluyen `stock` actual del producto para que el front muestre disponibilidad.
 - `applyCoupon` valida que el código exista, sea cupón, esté activo y vigente, y que aplique al contenido del carrito; si no, `400 InvalidCouponError`. Reemplaza el cupón anterior (uno por carrito) y devuelve el carrito con el descuento calculado.
@@ -348,14 +376,14 @@ Validaciones destacadas:
 Reglas de negocio:
 - `checkout` exige rol `CLIENT` y un carrito con al menos un ítem (`CartEmptyError` → `400`).
 - Recalcula las ofertas automáticas vigentes y revalida el cupón guardado; si el cupón ya no es válido o no aplica, devuelve `400 InvalidCouponError` sin crear el pedido (el frontend debe quitarlo o corregirlo).
-- Valida producto y stock antes de crear el pedido (`404`/`409`); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`), crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio original/precio final/descuento aplicado, guarda en el pedido `subtotal`, `offerDiscount`, `couponDiscount`, `couponCode` y `coupon` (snapshot), y vacía los ítems y el cupón del carrito. Si falla el stock o cualquier paso, no se persiste nada.
+- Valida producto, variante y stock antes de crear el pedido (`404`/`409`, y `400` si falta variante); dentro de una transacción descuenta stock con control condicional (`stock >= quantity`) de la variante elegida o del producto si no tiene variantes, crea `Order` + `OrderItem` con snapshot de nombre/imagen/precio original/precio final/descuento aplicado/variante (`{ id, name }`), guarda en el pedido `subtotal`, `offerDiscount`, `couponDiscount`, `couponCode` y `coupon` (snapshot), y vacía los ítems y el cupón del carrito. Si falla el stock o cualquier paso, no se persiste nada.
 - El pedido nace en estado `PENDING`; `total` y los precios guardados usan los valores calculados por el backend al momento del checkout.
 - `myOrders` devuelve solo los pedidos del cliente autenticado (filtrado por `userId` en el backend; el `state` opcional no se aplica por ahora en este endpoint).
 - `GET /orders` permite filtrar por `state` (`PENDING|ACCEPTED|READY|CANCELED|DELIVERED`); el listado se ordena por fecha descendente.
 - `getById` sirve para el detalle individual: el dueño del pedido o un `ADMIN` reciben `200`; si el pedido no existe o pertenece a otro cliente se responde `404` (no se revela su existencia). El cliente no puede listar pedidos ajenos (`GET /orders` → `403`).
 - Las respuestas de pedidos incluyen `customerName` y `customerEmail` del usuario dueño (útiles en el detalle/admin).
 - Transiciones válidas: `PENDING → ACCEPTED | CANCELED`; `ACCEPTED → READY | CANCELED`; `READY → DELIVERED | CANCELED`; `CANCELED` y `DELIVERED` son terminales. Cualquier otra transición → `400`.
-- Al pasar un pedido a `CANCELED` se repone el stock de sus ítems en la misma transacción. El estado `ACCEPTED` reemplaza al antiguo valor `ACEPTED` del enum Prisma.
+- Al pasar un pedido a `CANCELED` se repone el stock de sus ítems en la misma transacción (en la variante correspondiente si el snapshot la incluye). El estado `ACCEPTED` reemplaza al antiguo valor `ACEPTED` del enum Prisma.
 
 ## Descuentos y cupones (`/discounts`)
 
@@ -393,6 +421,20 @@ Reglas de negocio y validación:
 - `code`: opcional; si viene vacío o `null` es oferta automática. Si existe, se normaliza a mayúsculas, debe tener 3..30 caracteres `[A-Z0-9_-]` y ser único (`409`).
 - `dateFrom` debe ser anterior a `dateTo`; `PATCH` exige al menos un campo.
 - Los descuentos se calculan siempre en backend; los eliminar/modificar no alteran pedidos ya hechos porque el pedido guarda snapshots.
+
+## Favoritos (`/favorites`)
+
+| Método | Ruta | Auth | Entrada | Respuesta |
+|---|---|---|---|---|
+| `GET` | `/favorites` | `CLIENT` | — | `200` `{ items: ProductResponseDTO[], total }` (más recientes primero, con ofertas activas calculadas por el backend) |
+| `POST` | `/favorites/:productId` | `CLIENT` | param `productId` | `201` `{ productId, createdAt }` / `404` producto inexistente |
+| `DELETE` | `/favorites/:productId` | `CLIENT` | param `productId` | `204` (idempotente) |
+
+Reglas:
+- Un usuario puede guardar un producto una sola vez (`@@unique([userId, productId])`); repetir `POST` o `DELETE` no duplica ni falla (idempotente).
+- Solo `CLIENT`; `ADMIN` recibe `403` y sin sesión `401`.
+- Al eliminar un producto o usuario, sus favoritos se borran en cascada (`onDelete: Cascade`).
+- Los favoritos no reservan stock ni afectan el carrito/pedidos.
 
 ## Subida de imágenes (`/uploads`)
 
@@ -452,4 +494,4 @@ pnpm --filter backend exec prisma db seed
 
 ## Próximas extensiones documentadas en el roadmap
 
-- Fase 5: favoritos, variantes/stock por sucursal, reviews, reportes y OpenAPI/Swagger.
+- Fase 5: reviews/valoraciones, dashboard analítico y OpenAPI/Swagger.

@@ -5,6 +5,7 @@ import {
   type CartRepository,
   type DiscountRepository,
   type ProductRepository,
+  type VariantRepository,
 } from "@forit/domain";
 import { buildCartResponse } from "./cart-response.js";
 
@@ -12,6 +13,7 @@ interface GetCartByUserIdDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   discountRepository: DiscountRepository;
+  variantRepository: VariantRepository;
 }
 
 interface GetCartByUserIdPayload {
@@ -23,6 +25,7 @@ export async function getCartByUserId(
     cartRepository,
     productRepository,
     discountRepository,
+    variantRepository,
   }: GetCartByUserIdDeps,
   { actor }: GetCartByUserIdPayload,
 ): Promise<CartResponseDTO> {
@@ -32,5 +35,10 @@ export async function getCartByUserId(
     throw new CartNotFoundError();
   }
 
-  return buildCartResponse(cart, productRepository, discountRepository);
+  return buildCartResponse(
+    cart,
+    productRepository,
+    discountRepository,
+    variantRepository,
+  );
 }

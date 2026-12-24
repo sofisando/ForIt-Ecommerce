@@ -2,6 +2,7 @@ export * from "./cart.js";
 export * from './cartItem.js'
 export * from "./category.js"
 export * from "./discount.js";
+export * from "./favorite.js";
 export * from "./order.js";
 export * from "./product.js";
 export * from "./user.js";

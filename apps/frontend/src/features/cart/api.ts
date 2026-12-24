@@ -17,20 +17,40 @@ export function createCart(): Promise<void> {
   return api.post<void>("/carts/create");
 }
 
-export function addItem(productId: string, quantity: number): Promise<Cart> {
-  return api.post<Cart>("/carts/addItem", { productId, quantity });
+export function addItem(
+  productId: string,
+  quantity: number,
+  variantId?: string | null,
+): Promise<Cart> {
+  return api.post<Cart>("/carts/addItem", {
+    productId,
+    quantity,
+    ...(variantId ? { variantId } : {}),
+  });
 }
 
 export function updateItem(
   productId: string,
   quantity: number,
+  variantId?: string | null,
 ): Promise<Cart> {
-  return api.patch<Cart>("/carts/updateItem", { productId, quantity });
+  return api.patch<Cart>("/carts/updateItem", {
+    productId,
+    quantity,
+    ...(variantId ? { variantId } : {}),
+  });
 }
 
-export function removeItem(productId: string): Promise<Cart> {
+export function removeItem(
+  productId: string,
+  variantId?: string | null,
+): Promise<Cart> {
+  const query = variantId
+    ? `?variantId=${encodeURIComponent(variantId)}`
+    : "";
+
   return api.delete<Cart>(
-    `/carts/removeItem/${encodeURIComponent(productId)}`,
+    `/carts/removeItem/${encodeURIComponent(productId)}${query}`,
   );
 }
 

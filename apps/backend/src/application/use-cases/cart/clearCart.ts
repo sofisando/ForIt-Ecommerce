@@ -5,6 +5,7 @@ import {
   type CartRepository,
   type DiscountRepository,
   type ProductRepository,
+  type VariantRepository,
 } from "@forit/domain";
 import { buildCartResponse } from "./cart-response.js";
 
@@ -12,6 +13,7 @@ interface ClearCartDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   discountRepository: DiscountRepository;
+  variantRepository: VariantRepository;
 }
 
 interface ClearCartPayload {
@@ -23,6 +25,7 @@ export async function clearCart(
     cartRepository,
     productRepository,
     discountRepository,
+    variantRepository,
   }: ClearCartDeps,
   { actor }: ClearCartPayload,
 ): Promise<CartResponseDTO> {
@@ -34,5 +37,10 @@ export async function clearCart(
 
   await cartRepository.save(cart);
 
-  return buildCartResponse(cart, productRepository, discountRepository);
+  return buildCartResponse(
+    cart,
+    productRepository,
+    discountRepository,
+    variantRepository,
+  );
 }

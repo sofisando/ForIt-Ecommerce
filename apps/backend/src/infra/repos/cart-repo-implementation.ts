@@ -58,6 +58,7 @@ export class CartRepositoryPrisma implements CartRepository {
           create: cart.items.map((item) => ({
             id: item.id,
             productId: item.productId,
+            variantId: item.variantId,
             quantity: item.quantity,
           })),
         },
@@ -70,6 +71,7 @@ export class CartRepositoryPrisma implements CartRepository {
           create: cart.items.map((item) => ({
             id: item.id,
             productId: item.productId,
+            variantId: item.variantId,
             quantity: item.quantity,
           })),
         },

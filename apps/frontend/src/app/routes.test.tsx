@@ -47,6 +47,50 @@ const ORDER = {
   ],
 };
 
+const VARIANT_PRODUCT = {
+  id: "p-var",
+  name: "Remera Demo",
+  description: "Remera con opciones.",
+  imageUrl: "",
+  price: 100,
+  finalPrice: 100,
+  discount: null,
+  stock: 7,
+  categoryId: "c1",
+  variants: [
+    {
+      id: "v-s",
+      name: "Talle S",
+      price: null,
+      effectivePrice: 100,
+      finalPrice: 100,
+      discount: null,
+      stock: 3,
+    },
+    {
+      id: "v-m",
+      name: "Talle M",
+      price: 140,
+      effectivePrice: 140,
+      finalPrice: 140,
+      discount: null,
+      stock: 4,
+    },
+  ],
+};
+
+const FAVORITE_PRODUCT = {
+  id: "p-fav",
+  name: "Producto Favorito",
+  description: "Guardado por el cliente.",
+  imageUrl: "",
+  price: 100,
+  finalPrice: 100,
+  discount: null,
+  stock: 3,
+  categoryId: "c1",
+};
+
 function json(status: number, body?: unknown) {
   return {
     ok: status >= 200 && status < 300,
@@ -62,9 +106,10 @@ function emptyPage(limit = 10) {
 interface MockOptions {
   me: { status: number; body?: unknown };
   loginAs?: typeof ADMIN | typeof CLIENT;
+  categories?: unknown;
 }
 
-function setupFetch({ me, loginAs }: MockOptions) {
+function setupFetch({ me, loginAs, categories }: MockOptions) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url =
       typeof input === "string"
@@ -85,8 +130,51 @@ function setupFetch({ me, loginAs }: MockOptions) {
     if (path.endsWith("/carts/getByUserId")) {
       return json(404, { message: "Cart not found" });
     }
+    if (path.endsWith("/carts/create") && method === "POST") {
+      return json(409, { message: "Cart already exists" });
+    }
+    if (path.endsWith("/carts/addItem") && method === "POST") {
+      return json(200, {
+        id: "cart-1",
+        userId: CLIENT.id,
+        totalItems: 1,
+        subtotal: 140,
+        offerDiscount: 0,
+        couponDiscount: 0,
+        discountTotal: 0,
+        total: 140,
+        couponCode: null,
+        coupon: null,
+        items: [],
+        createdAt: "2026-12-23T12:00:00.000Z",
+        updatedAt: "2026-12-23T12:00:00.000Z",
+      });
+    }
+    if (path.endsWith("/products/getById/p-var")) {
+      return json(200, VARIANT_PRODUCT);
+    }
+    if (path.endsWith("/products/create") && method === "POST") {
+      return json(201, VARIANT_PRODUCT);
+    }
+    if (path.endsWith("/products/update/p-var") && method === "PATCH") {
+      return json(200, VARIANT_PRODUCT);
+    }
+    if (path.endsWith("/favorites") && method === "GET") {
+      return json(200, { items: [FAVORITE_PRODUCT], total: 1 });
+    }
+    if (path.includes("/favorites/") && method === "DELETE") {
+      return json(204);
+    }
+    if (path.includes("/favorites/") && method === "POST") {
+      return json(201, {
+        productId: FAVORITE_PRODUCT.id,
+        createdAt: "2026-12-23T12:00:00.000Z",
+      });
+    }
     if (path.endsWith("/products")) return json(200, emptyPage());
-    if (path.endsWith("/categories")) return json(200, emptyPage(100));
+    if (path.endsWith("/categories")) {
+      return json(200, categories ?? emptyPage(100));
+    }
     if (
       path.endsWith("/discounts/offers") ||
       path.endsWith("/discounts/coupons")
@@ -210,6 +298,50 @@ describe("rutas y control de acceso", () => {
       await screen.findByRole("heading", { name: /mi cuenta/i }),
     ).toBeInTheDocument();
     expect(screen.getByDisplayValue("Cliente Demo")).toBeInTheDocument();
+  });
+
+  it("CLIENT puede ver y quitar un favorito", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    renderAt("/favoritos");
+
+    expect(
+      await screen.findByRole("heading", { name: /mis favoritos/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Producto Favorito"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /quitar producto favorito de favoritos/i,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).includes("/favorites/p-fav") &&
+            init?.method === "DELETE",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("ADMIN en /favoritos es redirigido a /admin", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    const router = renderAt("/favoritos");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: /panel de administración/i,
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin");
   });
 
   it("CLIENT puede ver sus pedidos", async () => {
@@ -418,6 +550,174 @@ describe("rutas y control de acceso", () => {
       }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/sin-permiso");
+  });
+
+  it("CLIENT elige una variante en el detalle y la envía al carrito", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: CLIENT } }),
+    );
+    renderAt("/productos/p-var");
+
+    expect(
+      await screen.findByRole("heading", { name: "Remera Demo" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Stock disponible: 3/)).toBeInTheDocument();
+    expect(screen.getByText(/100,00/, { selector: "p" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Talle M/ }));
+
+    expect(await screen.findByText(/Stock disponible: 4/)).toBeInTheDocument();
+    expect(screen.getByText(/140,00/, { selector: "p" })).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /agregar al carrito/i }),
+    );
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith("/carts/addItem") &&
+            init?.method === "POST" &&
+            String(init.body).includes('"variantId":"v-m"'),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("ADMIN crea un producto con opciones desde el formulario", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({
+        me: { status: 200, body: ADMIN },
+        categories: {
+          items: [{ id: "c1", name: "Ropa" }],
+          total: 1,
+          page: 1,
+          limit: 100,
+        },
+      }),
+    );
+    const router = renderAt("/admin/productos/nuevo");
+
+    const nameInput = await screen.findByLabelText(/^Nombre/);
+    fireEvent.change(nameInput, { target: { value: "Remera" } });
+    fireEvent.change(
+      screen.getByLabelText(/^Precio/, { selector: "#product-price" }),
+      { target: { value: "100" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(/^Stock/, { selector: "#product-stock" }),
+      { target: { value: "0" } },
+    );
+    await screen.findByRole("option", { name: "Ropa" });
+    fireEvent.change(screen.getByLabelText(/^Categoría/), {
+      target: { value: "c1" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Descripción/), {
+      target: { value: "Remera de algodón" },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /agregar opción/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/^Nombre de la opción/), {
+      target: { value: "Talle M" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Precio propio/), {
+      target: { value: "140" },
+    });
+    fireEvent.change(
+      screen.getByLabelText(/^Stock/, { selector: "#variant-stock-0" }),
+      { target: { value: "4" } },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /crear producto/i }),
+    );
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith("/products/create") &&
+            init?.method === "POST",
+        ),
+      ).toBe(true),
+    );
+
+    const createCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url).endsWith("/products/create") && init?.method === "POST",
+    );
+    const body = JSON.parse(String(createCall?.[1]?.body)) as {
+      variants: { name: string; price: number | null; stock: number }[];
+    };
+    expect(body.variants).toEqual([
+      { name: "Talle M", price: 140, stock: 4 },
+    ]);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/admin/productos"),
+    );
+  });
+
+  it("ADMIN edita un producto conservando los ids de sus opciones", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({
+        me: { status: 200, body: ADMIN },
+        categories: {
+          items: [{ id: "c1", name: "Ropa" }],
+          total: 1,
+          page: 1,
+          limit: 100,
+        },
+      }),
+    );
+    const router = renderAt("/admin/productos/p-var/editar");
+
+    expect(
+      await screen.findByRole("heading", { name: "Editar producto" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Nombre/, { selector: "#product-name" })).toHaveValue(
+        "Remera Demo",
+      ),
+    );
+    expect(screen.getAllByLabelText(/^Nombre de la opción/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Nombre de la opción/)[0]).toHaveValue(
+      "Talle S",
+    );
+    expect(screen.getAllByLabelText(/^Precio propio/)[0]).toHaveValue("");
+    expect(screen.getAllByLabelText(/^Precio propio/)[1]).toHaveValue("140");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /guardar cambios/i }),
+    );
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith("/products/update/p-var") &&
+            init?.method === "PATCH",
+        ),
+      ).toBe(true),
+    );
+
+    const updateCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url).endsWith("/products/update/p-var") &&
+        init?.method === "PATCH",
+    );
+    const body = JSON.parse(String(updateCall?.[1]?.body)) as {
+      variants: { id?: string; name: string; price: number | null; stock: number }[];
+    };
+    expect(body.variants).toEqual([
+      { id: "v-s", name: "Talle S", price: null, stock: 3 },
+      { id: "v-m", name: "Talle M", price: 140, stock: 4 },
+    ]);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/admin/productos"),
+    );
   });
 
   it("una ruta inexistente muestra 404", async () => {

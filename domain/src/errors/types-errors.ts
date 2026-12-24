@@ -4,6 +4,9 @@ export class UnauthorizedError extends Error {}
 export class UserAlreadyExistsError extends Error {}
 //product
 export class ProductNotFoundError extends Error {}
+//variant
+export class VariantNotFoundError extends Error {}
+export class InvalidVariantError extends Error {}
 //category
 export class CategoryAlreadyExistsError extends Error {}
 export class CategoryNotFoundError extends Error {}

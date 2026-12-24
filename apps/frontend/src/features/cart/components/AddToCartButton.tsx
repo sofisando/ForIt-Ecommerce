@@ -7,12 +7,14 @@ import { useAddToCart } from "../hooks/use-cart";
 
 interface AddToCartButtonProps {
   productId: string;
+  variantId?: string | null;
   stock?: number;
   quantity?: number;
 }
 
 export function AddToCartButton({
   productId,
+  variantId,
   stock,
   quantity = 1,
 }: AddToCartButtonProps) {
@@ -63,7 +65,7 @@ export function AddToCartButton({
     <Button
       size="lg"
       disabled={addToCart.isPending}
-      onClick={() => addToCart.mutate({ productId, quantity })}
+      onClick={() => addToCart.mutate({ productId, quantity, variantId })}
     >
       <ShoppingBag className="h-4 w-4" aria-hidden="true" />
       {addToCart.isPending ? "Agregando..." : "Agregar al carrito"}

@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ImagePlus, PackageX, Trash2 } from "lucide-react";
+import { ArrowLeft, ImagePlus, PackageX, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, type ChangeEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ProductImage } from "@/features/catalog/components/ProductImage";
@@ -79,6 +79,7 @@ export function ProductFormPage() {
   const isUploading = uploadImage.isPending;
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -96,7 +97,13 @@ export function ProductFormPage() {
       price: "",
       stock: "0",
       categoryId: "",
+      variants: [],
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "variants",
   });
 
   const imageUrl = watch("imageUrl");
@@ -113,6 +120,12 @@ export function ProductFormPage() {
       price: String(product.price),
       stock: String(product.stock),
       categoryId: product.categoryId,
+      variants: (product.variants ?? []).map((variant) => ({
+        id: variant.id,
+        name: variant.name,
+        price: variant.price === null ? "" : String(variant.price),
+        stock: String(variant.stock),
+      })),
     });
   }, [isEdit, productQuery.data, reset]);
 
@@ -182,6 +195,15 @@ export function ProductFormPage() {
       price,
       stock,
       categoryId: values.categoryId,
+      variants: (values.variants ?? []).map((variant) => ({
+        ...(variant.id ? { id: variant.id } : {}),
+        name: variant.name.trim(),
+        price:
+          variant.price.trim() === ""
+            ? null
+            : parsePrice(variant.price) ?? null,
+        stock: parseStock(variant.stock) ?? 0,
+      })),
     };
 
     try {
@@ -472,6 +494,102 @@ export function ProductFormPage() {
                 {...register("description")}
               />
             </Field>
+
+            <div className="space-y-3 rounded-2xl border border-line bg-ink-50/40 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink-900">
+                    Opciones del producto
+                  </h2>
+                  <p className="mt-1 text-xs text-ink-500">
+                    Opcional. Si agregás opciones, el cliente elige una y el
+                    stock y el precio se toman de esa opción. Precio vacío usa
+                    el precio base; el stock base se ignora para la venta.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    append({ name: "", price: "", stock: "0" })
+                  }
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Agregar opción
+                </Button>
+              </div>
+
+              {fields.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-line bg-surface px-3 py-3 text-xs text-ink-500">
+                  Sin opciones: se usa el precio y stock base del producto.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {fields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="grid gap-3 rounded-xl border border-line bg-surface p-3 sm:grid-cols-[1fr_150px_120px_auto] sm:items-end"
+                    >
+                      <Field
+                        label="Nombre de la opción"
+                        htmlFor={`variant-name-${index}`}
+                        error={errors.variants?.[index]?.name?.message}
+                        required
+                      >
+                        <Input
+                          id={`variant-name-${index}`}
+                          type="text"
+                          maxLength={80}
+                          placeholder="Ej.: Talle M"
+                          {...register(`variants.${index}.name`)}
+                        />
+                      </Field>
+                      <Field
+                        label="Precio propio"
+                        htmlFor={`variant-price-${index}`}
+                        error={errors.variants?.[index]?.price?.message}
+                        hint="Vacío = base"
+                      >
+                        <Input
+                          id={`variant-price-${index}`}
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="Opcional"
+                          {...register(`variants.${index}.price`)}
+                        />
+                      </Field>
+                      <Field
+                        label="Stock"
+                        htmlFor={`variant-stock-${index}`}
+                        error={errors.variants?.[index]?.stock?.message}
+                        required
+                      >
+                        <Input
+                          id={`variant-stock-${index}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          step={1}
+                          {...register(`variants.${index}.stock`)}
+                        />
+                      </Field>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-10 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        aria-label={`Quitar opción ${index + 1}`}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        Quitar
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
               <Button asChild variant="secondary">

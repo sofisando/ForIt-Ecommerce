@@ -99,17 +99,20 @@ Frontend:
 
 ### Fase 4 — Imágenes
 
-> Estado (2026-12-23): **implementado y verificado en local** (build dominio/backend, 107 tests backend en 26 archivos, smoke de API local de `/uploads/images`, lint + 47 tests + build frontend). Proveedor **Cloudinary**; dominio `ImageStorage` + validación JPEG/PNG/WebP/5 MB/firma real; endpoint `POST /uploads/images` (ADMIN) con multer; adapter Cloudinary (carpeta `forit/products`, límite 1200×1200, URL optimizada); frontend admin con subida, preview, quitar imagen y URL manual de respaldo. `Product.imageUrl` sigue siendo el contrato y no hubo migración. **Pendiente:** cargar credenciales reales en `.dev.env`/`.env`, probar una subida real y la prueba manual en navegador. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
+> Estado (2026-12-23): **implementado y verificado en local** (build dominio/backend, 107 tests backend en 26 archivos, smoke de API local de `/uploads/images`, lint + 47 tests + build frontend). Proveedor **Cloudinary**; dominio `ImageStorage` + validación JPEG/PNG/WebP/5 MB/firma real; endpoint `POST /uploads/images` (ADMIN) con multer; adapter Cloudinary (carpeta `forit/products`, límite 1200×1200, URL optimizada); frontend admin con subida, preview, quitar imagen y URL manual de respaldo. `Product.imageUrl` sigue siendo el contrato y no hubo migración. Credenciales cargadas y subida real verificada en local (2026-12-24); en deploy resta configurar `CLOUDINARY_*`. Ver `docs/CURRENT_TASK.md` y `docs/API.md`.
 
 - [x] **4.1 Definir proveedor gratuito** (R2/Supabase/Cloudinary) y política de tamaños/formatos: Cloudinary; máximo 5 MB; JPEG/PNG/WebP (sin SVG); optimización a 1200 px con `q_auto,f_auto`.
 - [x] **4.2 Puerto `ImageStorage` + adapter Cloudinary + endpoint `POST /uploads/images` (ADMIN).**
 - [x] **4.3 Front**: subida con preview y URL manual; `Product.imageUrl` se mantiene como contrato.
 
-### Fase 5 — Extras (no empezar antes de validar Fases 0–2)
+### Fase 5 — Extras (en curso desde 2026-12-23)
 
-- [ ] Favoritos.
-- [ ] Variantes (solo si el negocio realmente las necesita).
-- [ ] Reviews/valoraciones, dashboard, reportes.
+> Estado (2026-12-24): **favoritos y variantes implementados y verificados en local** (build dominio/backend/frontend, 120 tests backend en 28 archivos, lint + 54 tests frontend, smoke de API local de favoritos y variantes; migraciones locales `20261224010920_fase5_favorites` y `20261224020000_fase5_variants`; subida real a Cloudinary verificada con credenciales locales). **Reviews y dashboard analítico postergados** por pedido de la usuaria. Fase 5 incorporada a `add_frontend`. Ver `docs/implementacion.md` y `docs/CURRENT_TASK.md`.
+
+- [x] **5.1 Favoritos**: modelo `Favorite` (`userId+productId` único, cascade), endpoints `GET /favorites`, `POST /favorites/:productId`, `DELETE /favorites/:productId` (CLIENT), corazón en catálogo/detalle, página `/favoritos`, toggle optimista y links en navbar/menú.
+- [x] **5.2 Variantes**: una opción seleccionable por producto con stock propio y precio propio opcional (fallback al precio base), persistida en `CartItem` y snapshot del pedido, validada en carrito/checkout y descontada/repuesta en variante; selector en detalle, líneas de carrito/pedido con opción y filas de opciones en admin.
+- [ ] **5.3 Reviews/valoraciones**: estrellas + comentario de clientes, promedio y moderación (idea, no iniciada).
+- [ ] **5.4 Dashboard analítico**: ventas, más vendidos, ticket promedio, estados y evolución (postergado).
 - [ ] Documentación OpenAPI/Swagger si el proyecto crece.
 
 ## Decisiones tomadas
@@ -120,6 +123,8 @@ Frontend:
 - **Plantilla genérica (2026-12-23):** la tienda no usa marca ForIt fija: `VITE_STORE_NAME` con default `Mi Tienda`; seed y copys genéricos. Home con secciones por categoría, dropdown de categorías en navbar. Login/registro conservan animación de panel deslizante por ruta.
 - **Fase 3 — Descuentos (2026-12-23):** `Discount.code` opcional (`null` = oferta automática, con código = cupón), alcance producto/categoría/global, tipo `PERCENTAGE` (1..100) o `FIXED_AMOUNT`, vigencia por fechas, mejor oferta por ítem sin acumular y un cupón por pedido aplicado luego de las ofertas; snapshots en `Order`/`OrderItem`/`Order.couponSnapshot`. Backend calcula todo; frontend solo muestra y administra. `/ofertas` y `/cupones` conectados a endpoints públicos.
 - **Fase 4 — Imágenes (2026-12-23):** Cloudinary como proveedor (se descartó MinIO por self-hosted con disco persistente); `ImageStorage` en dominio, adapter `CloudinaryImageStorage`, multer en memoria, `POST /uploads/images` solo ADMIN, validación de MIME + firma real + 5 MB, JPEG/PNG/WebP, salida optimizada ~1200 px; la DB sigue guardando solo `Product.imageUrl`. Frontend admin con uploader y preview + URL manual; variables `CLOUDINARY_*` por entorno.
+- **Fase 5 — Favoritos (2026-12-23):** `Favorite` con unique `(userId, productId)` y FK cascade; endpoints CLIENT idempotentes (`GET /favorites`, `POST/DELETE /favorites/:productId`); lista devuelve productos con ofertas activas; frontend con corazón, `/favoritos`, toggle optimista; sin migración de datos existente.
+- **Fase 5 — Variantes (2026-12-23):** una sola opción seleccionable por producto, `Variant` con `name`, `price` opcional (`null` hereda precio base) y `stock` propio; unique `(productId, name)`; `CartItem` con `variantId` nullable y unique `(cartId, productId, variantId)`; selección obligatoria si el producto tiene variantes; descuentos sobre el precio efectivo de la opción; snapshot `variant { id, name }` en `OrderItem`; stock de variante descontado en checkout y repuesto al cancelar; frontend con selector, carrito/pedido por línea y admin de opciones.
 - **Paginación (2026-12-18):** se define ahora, para todos los listados, antes de que el frontend nuevo consuma la API.
 - **Paginación (2026-12-19):** envelope `{ items, total, page, limit }`; `page` default 1, `limit` default 20 y máximo 100. El front puede pedir `limit=50` o `100` en catálogos/selects que necesiten todo.
 - **Validación (2026-12-19):** zod en la capa de presentación; dependencia aprobada por el usuario.
@@ -131,15 +136,16 @@ Frontend:
 
 1. **Stock (resuelto 2026-12-23):** stock a nivel producto (`Product.stock`, entero `>= 0`); variantes quedan para Fase 5 si hacen falta talles/colores reales.
 2. **Descuentos (resuelto 2026-12-23):** alcance por producto/categoría/global; `PERCENTAGE` 1..100 o `FIXED_AMOUNT` topeado al subtotal elegible; mejor oferta automática por ítem sin acumular; un cupón por pedido después de ofertas; snapshots en el pedido.
-3. **Prueba manual del frontend nuevo** contra backend local (Fase 3: ofertas, cupones, admin de descuentos, checkout con descuentos; Fase 4: subida de imagen en admin de productos con credenciales Cloudinary). Fases 3 y 4 ya están commiteadas y pusheadas en `add_frontend`.
-4. **Deploy gratuito**: storage definido (Cloudinary); falta definir proveedor de frontend, backend y DB.
+3. **Prueba manual del frontend nuevo** contra backend local (Fase 3: ofertas, cupones, admin de descuentos, checkout con descuentos; Fase 4: subida de imagen en admin de productos con credenciales Cloudinary; Fase 5: favoritos y variantes). Fases 3, 4 y 5 (favoritos + variantes) ya están commiteadas y pusheadas en `add_frontend`.
+4. **Variantes (Fase 5):** resuelto 2026-12-23: una opción por producto con stock y precio propios opcionales, implementado en backend/frontend local; pendiente prueba manual en navegador y migración en Docker.
+5. **Deploy gratuito**: storage definido (Cloudinary); falta definir proveedor de frontend, backend y DB.
 
 ## Primer paso concreto (recomendado)
 
-1. Fases **0.1–0.6**, **1** (frontend nuevo), **2** (carrito + stock + checkout/pedidos), **3** (descuentos/cupones) y **4** (imágenes) implementadas, verificadas en local y pusheadas en `add_frontend` (Fase 4 con credenciales Cloudinary cargadas localmente, pendiente de validar subida real/prueba manual).
-2. Reiniciar backend con `.dev.env` actualizado y probar la subida real en navegador.
-3. Seguir con Fase **0.7** (test de integración con DB) o Fase **5** (extras) según prioridad.
-4. Docker/roles/PostgreSQL 17 y migraciones en Docker: pospuestos mientras se sigan haciendo cambios; retomar para integración/producción o antes de desplegar (recordar pasar `CLOUDINARY_*` en `.env`).
+1. Fases **0.1–0.6**, **1** (frontend nuevo), **2** (carrito + stock + checkout/pedidos), **3** (descuentos/cupones), **4** (imágenes), **5.1** (favoritos) y **5.2** (variantes) implementadas y verificadas en local; Fases 0–4 pusheadas en `add_frontend`, Fase 5 pendiente de commit/push y prueba manual en navegador.
+2. Probar manualmente favoritos y variantes (alta/edición de opciones en admin, detalle con selector, carrito/pedido con variante, stock/cancelación). La subida real a Cloudinary ya quedó verificada en local.
+3. Seguir con Fase **0.7** (test de integración con DB), reviews o dashboard analítico según prioridad.
+4. Docker/roles/PostgreSQL 17 y migraciones en Docker (incluidas `20261224010920_fase5_favorites` y `20261224020000_fase5_variants`): pospuestos mientras se sigan haciendo cambios; retomar para integración/producción o antes de desplegar (recordar pasar `CLOUDINARY_*` en `.env`).
 
 ## Reglas para no descarrilar
 

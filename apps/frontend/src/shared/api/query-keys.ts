@@ -7,6 +7,7 @@ import type {
 export const queryKeys = {
   me: ["me"] as const,
   cart: ["cart"] as const,
+  favorites: ["favorites"] as const,
   myOrders: (filters: OrderFilters) => ["orders", "my", filters] as const,
   order: (id: string) => ["orders", "detail", id] as const,
   adminOrders: (filters: OrderFilters) =>

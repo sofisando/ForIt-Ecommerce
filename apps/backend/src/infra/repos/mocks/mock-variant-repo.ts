@@ -1,46 +1,56 @@
-// import { Variant } from "@forit/domain/src/entities/variant.js";
-// import { VariantService } from "@forit/domain/src/repos/variant-repository.js";
+import type {
+  PaginatedResult,
+  PaginationOptions,
+  Variant,
+  VariantRepository,
+} from "@forit/domain";
 
-// export class MockedVariantService implements VariantService {
-//   variants: Variant[] = [];
+export class MockedVariantRepository implements VariantRepository {
+  variants: Variant[] = [];
 
-//   constructor(variants: Variant[]) {
-//     this.variants = variants;
-//   }
+  constructor(variants: Variant[] = []) {
+    this.variants = variants;
+  }
 
-//   findById = async (id: string): Promise<Variant | null> => {
-//     return this.variants.find((variant) => variant.id == id) ?? null;
-//   };
-//   findAll = async (): Promise<Variant[]> => {
-//     return this.variants;
-//   };
-//   async save(variant: Variant): Promise<void> {
-//     const index = this.variants.findIndex((v) => v.id === variant.id);
+  async getById(id: string): Promise<Variant | null> {
+    return this.variants.find((variant) => variant.id === id) ?? null;
+  }
 
-//     if (index === -1) {
-//       this.variants.push(variant);
-//     } else {
-//       this.variants[index] = variant;
-//     }
-//   }
-//   delete = async (data: { id: String }): Promise<void> => {
-//     this.variants = this.variants.filter((u) => u.id !== data.id);
-//   };
-//   getVariantsByProduct = async (productId: string): Promise<Variant[]> => {
-//     return this.variants.filter((v) => v.productId === productId);
-//   };
-//   findByAttribute = async (
-//     productId: string,
-//     title: string,
-//     name: string
-//   ): Promise<Variant | null> => {
-//     return (
-//       this.variants.find(
-//         (variant) =>
-//           variant.productId === productId &&
-//           variant.attribute.title.toLowerCase() === title.toLowerCase() &&
-//           variant.attribute.name.toLowerCase() === name.toLowerCase()
-//       ) ?? null
-//     );
-//   };
-// }
+  async getByIds(ids: string[]): Promise<Variant[]> {
+    return this.variants.filter((variant) => ids.includes(variant.id));
+  }
+
+  async getByProductId(productId: string): Promise<Variant[]> {
+    return this.variants.filter((variant) => variant.productId === productId);
+  }
+
+  async getByProductIds(productIds: string[]): Promise<Variant[]> {
+    return this.variants.filter((variant) =>
+      productIds.includes(variant.productId),
+    );
+  }
+
+  async getAll(
+    _filters: unknown,
+    { skip, take }: PaginationOptions,
+  ): Promise<PaginatedResult<Variant>> {
+    return {
+      items: this.variants.slice(skip, skip + take),
+      total: this.variants.length,
+    };
+  }
+
+  async save(variant: Variant): Promise<void> {
+    const index = this.variants.findIndex((item) => item.id === variant.id);
+
+    if (index === -1) {
+      this.variants.push(variant);
+    } else {
+      this.variants[index] = variant;
+    }
+  }
+
+  async delete(id: string): Promise<void> {
+    this.variants = this.variants.filter((variant) => variant.id !== id);
+  }
+}

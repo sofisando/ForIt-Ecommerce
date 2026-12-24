@@ -1,6 +1,13 @@
 import { api } from "@/shared/api/client";
 import type { Product } from "@/shared/api/types";
 
+export interface ProductVariantInput {
+  id?: string;
+  name: string;
+  price: number | null;
+  stock: number;
+}
+
 export interface ProductInput {
   name: string;
   description: string;
@@ -8,6 +15,7 @@ export interface ProductInput {
   price: number;
   stock: number;
   categoryId: string;
+  variants?: ProductVariantInput[];
 }
 
 export function createProduct(input: ProductInput): Promise<Product> {

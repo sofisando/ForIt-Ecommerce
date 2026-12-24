@@ -17,12 +17,14 @@ import {
   InvalidDiscountError,
   InvalidImageError,
   InvalidOrderStateError,
+  InvalidVariantError,
   OrderNotFoundError,
   PasswordReuseError,
   ProductNotFoundError,
   UnauthorizedError,
   UserAlreadyExistsError,
   UserNotFoundError,
+  VariantNotFoundError,
 } from "@forit/domain";
 
 export interface MappedError {
@@ -36,6 +38,9 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof ProductNotFoundError) {
     return { status: 404, message: "Product not found" };
+  }
+  if (error instanceof VariantNotFoundError) {
+    return { status: 404, message: "Variant not found" };
   }
   if (error instanceof CategoryNotFoundError) {
     return { status: 404, message: "Category not found" };
@@ -58,6 +63,9 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof InvalidOrderStateError) {
     return { status: 400, message: "Invalid order state transition" };
+  }
+  if (error instanceof InvalidVariantError) {
+    return { status: 400, message: error.message };
   }
   if (error instanceof InvalidDiscountError) {
     return { status: 400, message: error.message };

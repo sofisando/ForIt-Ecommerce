@@ -14,13 +14,17 @@ import {
   type OrderRepository,
   type ProductInOrder,
   type ProductRepository,
+  type Variant,
+  type VariantRepository,
 } from "@forit/domain";
+import { resolveProductVariant } from "../cart/resolve-cart-variant.js";
 
 interface CheckoutDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   orderRepository: OrderRepository;
   discountRepository: DiscountRepository;
+  variantRepository: VariantRepository;
 }
 
 interface CheckoutPayload {
@@ -33,6 +37,7 @@ export async function checkout(
     productRepository,
     orderRepository,
     discountRepository,
+    variantRepository,
   }: CheckoutDeps,
   { actor }: CheckoutPayload,
 ): Promise<Order> {
@@ -46,29 +51,45 @@ export async function checkout(
     throw new CartEmptyError();
   }
 
-  const products = await productRepository.getByIds(
-    cart.items.map((item) => item.productId),
-  );
+  const productIds = [...new Set(cart.items.map((item) => item.productId))];
+  const products = await productRepository.getByIds(productIds);
   const productsMap = new Map(products.map((product) => [product.id, product]));
+  const variants = await variantRepository.getByProductIds(productIds);
+  const variantsByProduct = new Map<string, Variant[]>();
 
-  const discountItems = cart.items.map((item) => {
+  for (const variant of variants) {
+    const list = variantsByProduct.get(variant.productId) ?? [];
+    list.push(variant);
+    variantsByProduct.set(variant.productId, list);
+  }
+
+  const resolvedLines = cart.items.map((item) => {
     const product = productsMap.get(item.productId);
 
     if (!product) {
       throw new ProductNotFoundError(item.productId);
     }
 
-    if (item.quantity > product.stock) {
+    const resolved = resolveProductVariant(
+      product,
+      variantsByProduct.get(product.id) ?? [],
+      item.variantId,
+    );
+
+    if (item.quantity > resolved.stock) {
       throw new InsufficientStockError(item.productId);
     }
 
-    return {
-      productId: product.id,
-      categoryId: product.categoryId,
-      quantity: item.quantity,
-      unitPrice: product.price.toNumber(),
-    };
+    return { item, product, resolved };
   });
+
+  const discountItems = resolvedLines.map(({ item, product, resolved }) => ({
+    productId: product.id,
+    variantId: item.variantId,
+    categoryId: product.categoryId,
+    quantity: item.quantity,
+    unitPrice: resolved.unitPrice,
+  }));
 
   const now = new Date();
   const discounts = await discountRepository.getActiveAt(now);
@@ -94,10 +115,11 @@ export async function checkout(
     throw new InvalidCouponError();
   }
 
-  const orderProducts: ProductInOrder[] = pricing.items.map((item) => {
-    const product = productsMap.get(item.productId);
+  const orderProducts: ProductInOrder[] = pricing.items.map((item, index) => {
+    const line = resolvedLines[index];
+    const product = line?.product ?? productsMap.get(item.productId);
 
-    if (!product) {
+    if (!product || !line) {
       throw new ProductNotFoundError(item.productId);
     }
 
@@ -109,6 +131,14 @@ export async function checkout(
       originalPrice: item.originalUnitPrice,
       quantity: item.quantity,
       subtotal: item.subtotal,
+      ...(line.resolved.variant
+        ? {
+            variant: {
+              id: line.resolved.variant.id,
+              name: line.resolved.variant.name,
+            },
+          }
+        : {}),
       ...(item.discountApplied
         ? { discountApplied: item.discountApplied }
         : {}),

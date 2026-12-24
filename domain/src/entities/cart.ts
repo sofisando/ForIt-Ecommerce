@@ -51,10 +51,8 @@ export class Cart extends Entity {
   }
 
   addItem(item: CartItem): void {
-    const existingItem = this._items.find(
-      (i) => i.productId === item.productId,
-      // &&
-      // i.variantId === item.variantId,
+    const existingItem = this._items.find((i) =>
+      i.matches(item.productId, item.variantId),
     );
 
     if (existingItem) {
@@ -65,8 +63,16 @@ export class Cart extends Entity {
     this._items.push(item);
   }
 
-  decreaseItemQuantity(productId: string, amount: number): void {
-    const item = this._items.find((i) => i.productId === productId);
+  private findItem(productId: string, variantId: string | null): CartItem | undefined {
+    return this._items.find((item) => item.matches(productId, variantId));
+  }
+
+  decreaseItemQuantity(
+    productId: string,
+    amount: number,
+    variantId: string | null = null,
+  ): void {
+    const item = this.findItem(productId, variantId);
 
     if (!item) {
       throw new Error("Item not found");
@@ -75,12 +81,18 @@ export class Cart extends Entity {
     item.decreaseQuantity(amount);
   }
 
-  removeItem(productId: string): void {
-    this._items = this._items.filter((item) => item.productId !== productId);
+  removeItem(productId: string, variantId: string | null = null): void {
+    this._items = this._items.filter(
+      (item) => !item.matches(productId, variantId),
+    );
   }
 
-  changeItemQuantity(productId: string, quantity: number): void {
-    const item = this._items.find((item) => item.productId === productId);
+  changeItemQuantity(
+    productId: string,
+    quantity: number,
+    variantId: string | null = null,
+  ): void {
+    const item = this.findItem(productId, variantId);
 
     if (!item) {
       throw new Error("Item not found in cart");
@@ -93,8 +105,8 @@ export class Cart extends Entity {
     this._items = [];
   }
 
-  hasProduct(productId: string): boolean {
-    return this._items.some((item) => item.productId === productId);
+  hasProduct(productId: string, variantId: string | null = null): boolean {
+    return Boolean(this.findItem(productId, variantId));
   }
 
   get totalItems(): number {

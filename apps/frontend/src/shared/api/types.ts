@@ -16,6 +16,16 @@ export interface ProductDiscount {
   value: number;
 }
 
+export interface ProductVariant {
+  id: string;
+  name: string;
+  price: number | null;
+  effectivePrice: number;
+  finalPrice: number;
+  discount: ProductDiscount | null;
+  stock: number;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -26,6 +36,12 @@ export interface Product {
   discount: ProductDiscount | null;
   stock: number;
   categoryId: string;
+  variants?: ProductVariant[];
+}
+
+export interface ItemVariantSnapshot {
+  id: string;
+  name: string;
 }
 
 export interface Category {
@@ -60,6 +76,8 @@ export interface CartItem {
   subtotal: number;
   discount: number;
   discountApplied: DiscountSnapshot | null;
+  variantId?: string | null;
+  variant?: ItemVariantSnapshot | null;
 }
 
 export interface CartCoupon {
@@ -101,6 +119,7 @@ export interface OrderItem {
   originalUnitPrice: number;
   discount: number;
   discountApplied: DiscountSnapshot | null;
+  variant?: ItemVariantSnapshot | null;
   quantity: number;
   subtotal: number;
 }

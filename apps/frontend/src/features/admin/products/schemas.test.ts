@@ -51,6 +51,49 @@ describe("productSchema", () => {
     );
   });
 
+  it("acepta variantes con precio propio o vacío y rechaza nombres duplicados", () => {
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [
+          { name: "Talle S", price: "", stock: "3" },
+          { name: "Talle M", price: "1299,50", stock: "0" },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [
+          { name: "Talle S", price: "", stock: "3" },
+          { name: " talle s ", price: "10", stock: "1" },
+        ],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [{ name: "", price: "10", stock: "1" }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [{ name: "Talle S", price: "0", stock: "1" }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [{ name: "Talle S", price: "", stock: "-1" }],
+      }).success,
+    ).toBe(false);
+  });
+
   it("normaliza coma decimal al parsear precio", () => {
     expect(parsePrice("1299,50")).toBe(1299.5);
     expect(parsePrice("")).toBeNull();

@@ -9,6 +9,7 @@ import {
   type CartRepository,
   type DiscountRepository,
   type ProductRepository,
+  type VariantRepository,
 } from "@forit/domain";
 import { buildCartResponse } from "./cart-response.js";
 
@@ -16,6 +17,7 @@ interface RemoveCartItemDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   discountRepository: DiscountRepository;
+  variantRepository: VariantRepository;
 }
 
 interface RemoveCartItemPayload {
@@ -28,19 +30,27 @@ export async function removeCartItem(
     cartRepository,
     productRepository,
     discountRepository,
+    variantRepository,
   }: RemoveCartItemDeps,
   { actor, dto }: RemoveCartItemPayload,
 ): Promise<CartResponseDTO> {
   const cart = await cartRepository.getCartByUserId(actor.userId);
   if (!cart) throw new CartNotFoundError();
 
-  if (!cart.hasProduct(dto.productId)) {
+  const variantId = dto.variantId ?? null;
+
+  if (!cart.hasProduct(dto.productId, variantId)) {
     throw new CartItemNotFoundError();
   }
 
-  cart.removeItem(dto.productId);
+  cart.removeItem(dto.productId, variantId);
 
   await cartRepository.save(cart);
 
-  return buildCartResponse(cart, productRepository, discountRepository);
+  return buildCartResponse(
+    cart,
+    productRepository,
+    discountRepository,
+    variantRepository,
+  );
 }

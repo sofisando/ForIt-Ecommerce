@@ -1,11 +1,18 @@
-import { Variant } from "../variant";
-import { faker } from "@faker-js/faker";
+import type { Money } from "../../ValueObjects/Money.js";
+import { Variant } from "../variant.js";
 
-export function variantMock(opts?: Partial<Variant>): Variant {
-  return {
-    id: crypto.randomUUID(),
-    attribute: {  title: "Tamaño", name: faker.helpers.arrayElement(Object.values(["S","M","L"])), value: null },
-    productId: crypto.randomUUID(),
-    ...opts,
-  };
+export function variantMock(opts?: {
+  id?: string;
+  productId?: string;
+  name?: string;
+  price?: Money | null;
+  stock?: number;
+}): Variant {
+  return new Variant({
+    id: opts?.id ?? crypto.randomUUID(),
+    productId: opts?.productId ?? crypto.randomUUID(),
+    name: opts?.name ?? "Opción demo",
+    price: opts?.price ?? null,
+    stock: opts?.stock ?? 10,
+  });
 }

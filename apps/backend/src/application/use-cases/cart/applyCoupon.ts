@@ -6,6 +6,7 @@ import {
   type CartRepository,
   type DiscountRepository,
   type ProductRepository,
+  type VariantRepository,
 } from "@forit/domain";
 import {
   buildCartResponse,
@@ -17,6 +18,7 @@ interface ApplyCouponDeps {
   cartRepository: CartRepository;
   productRepository: ProductRepository;
   discountRepository: DiscountRepository;
+  variantRepository: VariantRepository;
 }
 
 interface ApplyCouponPayload {
@@ -29,6 +31,7 @@ export async function applyCoupon(
     cartRepository,
     productRepository,
     discountRepository,
+    variantRepository,
   }: ApplyCouponDeps,
   { actor, dto }: ApplyCouponPayload,
 ): Promise<CartResponseDTO> {
@@ -49,6 +52,7 @@ export async function applyCoupon(
     cart,
     productRepository,
     discountRepository,
+    variantRepository,
     now,
   );
 
@@ -66,6 +70,7 @@ export async function removeCouponFromCart(
     cartRepository,
     productRepository,
     discountRepository,
+    variantRepository,
   }: ApplyCouponDeps,
   { actor }: { actor: AuthenticatedUser },
 ): Promise<CartResponseDTO> {
@@ -75,5 +80,10 @@ export async function removeCouponFromCart(
   cart.removeCoupon();
   await cartRepository.save(cart);
 
-  return buildCartResponse(cart, productRepository, discountRepository);
+  return buildCartResponse(
+    cart,
+    productRepository,
+    discountRepository,
+    variantRepository,
+  );
 }
