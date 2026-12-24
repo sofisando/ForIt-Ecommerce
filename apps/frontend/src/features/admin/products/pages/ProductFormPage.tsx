@@ -1,8 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, PackageX } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowLeft, ImagePlus, PackageX, Trash2 } from "lucide-react";
+import { useEffect, useRef, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { ProductImage } from "@/features/catalog/components/ProductImage";
 import { useCategories } from "@/features/catalog/hooks/use-products";
 import {
   ApiError,
@@ -29,13 +31,30 @@ import { useAdminProduct } from "../hooks/use-admin-products";
 import {
   useCreateProduct,
   useUpdateProduct,
+  useUploadProductImage,
 } from "../hooks/use-product-mutations";
 import {
+  IMAGE_UPLOAD_ACCEPT,
   parsePrice,
   parseStock,
   productSchema,
+  validateImageFile,
   type ProductFormValues,
 } from "../schemas";
+
+function getUploadErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 503) {
+      return "El almacenamiento de imágenes no está configurado.";
+    }
+
+    if (error.status === 502) {
+      return "No pudimos subir la imagen. Intentá de nuevo.";
+    }
+  }
+
+  return getErrorMessage(error);
+}
 
 const PRODUCT_FIELDS = [
   "name",
@@ -54,12 +73,17 @@ export function ProductFormPage() {
   const categoriesQuery = useCategories();
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
+  const uploadImage = useUploadProductImage();
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const isPending = createProduct.isPending || updateProduct.isPending;
+  const isUploading = uploadImage.isPending;
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     setError,
     clearErrors,
     formState: { errors },
@@ -74,6 +98,8 @@ export function ProductFormPage() {
       categoryId: "",
     },
   });
+
+  const imageUrl = watch("imageUrl");
 
   useEffect(() => {
     const product = productQuery.data;
@@ -189,6 +215,49 @@ export function ProductFormPage() {
       }
     }
   });
+
+  const handleImageSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    clearErrors("imageUrl");
+
+    const clientError = validateImageFile(file);
+
+    if (clientError) {
+      setError("imageUrl", { type: "server", message: clientError });
+      event.target.value = "";
+      return;
+    }
+
+    try {
+      const result = await uploadImage.mutateAsync(file);
+      setValue("imageUrl", result.url, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      toast.success("Imagen subida. Guardá el producto para aplicar los cambios.");
+    } catch (error) {
+      setError("imageUrl", {
+        type: "server",
+        message: getUploadErrorMessage(error),
+      });
+    } finally {
+      if (imageInputRef.current) {
+        imageInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setValue("imageUrl", "", { shouldDirty: true, shouldValidate: true });
+    clearErrors("imageUrl");
+
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  };
 
   const rootError = errors.root?.message;
 
@@ -321,18 +390,72 @@ export function ProductFormPage() {
             )}
 
             <Field
-              label="URL de imagen"
-              htmlFor="product-image"
+              label="Imagen del producto"
+              htmlFor="product-image-upload"
               error={errors.imageUrl?.message}
-              hint="Opcional. Solo URLs http/https; si queda vacía se muestra un placeholder."
+              hint="Opcional. JPEG, PNG o WebP hasta 5 MB; se optimiza a 1200 px. También podés pegar una URL manual."
             >
-              <Input
-                id="product-image"
-                type="url"
-                inputMode="url"
-                placeholder="https://..."
-                {...register("imageUrl")}
-              />
+              <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+                <div className="aspect-video overflow-hidden rounded-xl border border-line bg-ink-50 sm:aspect-square">
+                  <ProductImage
+                    src={imageUrl}
+                    alt="Vista previa del producto"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <input
+                    ref={imageInputRef}
+                    id="product-image-upload"
+                    type="file"
+                    accept={IMAGE_UPLOAD_ACCEPT}
+                    className="sr-only"
+                    disabled={isUploading}
+                    onChange={(event) => void handleImageSelected(event)}
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isUploading}
+                      onClick={() => imageInputRef.current?.click()}
+                    >
+                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                      {isUploading ? "Subiendo..." : "Subir imagen"}
+                    </Button>
+
+                    {imageUrl && !isUploading && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRemoveImage}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        Quitar imagen
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="product-image"
+                      className="block text-xs font-medium text-ink-600"
+                    >
+                      O pegá una URL manual
+                    </label>
+                    <Input
+                      id="product-image"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://..."
+                      {...register("imageUrl")}
+                    />
+                  </div>
+                </div>
+              </div>
             </Field>
 
             <Field
@@ -354,12 +477,14 @@ export function ProductFormPage() {
               <Button asChild variant="secondary">
                 <Link to="/admin/productos">Cancelar</Link>
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button type="submit" disabled={isPending || isUploading}>
                 {isPending
                   ? "Guardando..."
-                  : isEdit
-                    ? "Guardar cambios"
-                    : "Crear producto"}
+                  : isUploading
+                    ? "Subiendo imagen..."
+                    : isEdit
+                      ? "Guardar cambios"
+                      : "Crear producto"}
               </Button>
             </div>
           </form>

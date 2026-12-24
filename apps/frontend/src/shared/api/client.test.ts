@@ -100,4 +100,28 @@ describe("api client", () => {
 
     await expect(api.delete("/products/delete/1")).resolves.toBeNull();
   });
+
+  it("envía FormData como multipart sin Content-Type JSON", async () => {
+    fetchMock.mockResolvedValue(
+      mockResponse(201, { url: "https://res.cloudinary.com/demo/img.jpg" }),
+    );
+    const formData = new FormData();
+    formData.append(
+      "image",
+      new File(["fake-jpeg"], "foto.jpg", { type: "image/jpeg" }),
+    );
+
+    await expect(
+      api.postForm("/uploads/images", formData),
+    ).resolves.toEqual({
+      url: "https://res.cloudinary.com/demo/img.jpg",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(init?.body).toBe(formData);
+    expect(init?.method).toBe("POST");
+    expect(
+      (init?.headers as Record<string, string> | undefined)?.["Content-Type"],
+    ).toBeUndefined();
+  });
 });

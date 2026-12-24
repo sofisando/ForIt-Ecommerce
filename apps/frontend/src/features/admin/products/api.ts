@@ -24,3 +24,17 @@ export function updateProduct(
 export function deleteProduct(id: string): Promise<void> {
   return api.delete<void>(`/products/delete/${encodeURIComponent(id)}`);
 }
+
+export interface UploadImageResponse {
+  url: string;
+}
+
+export function uploadProductImage(file: File): Promise<UploadImageResponse> {
+  const formData = new FormData();
+
+  formData.append("image", file);
+
+  return api.postForm<UploadImageResponse>("/uploads/images", formData, {
+    timeoutMs: 30_000,
+  });
+}

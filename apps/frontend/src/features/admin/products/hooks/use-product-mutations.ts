@@ -6,6 +6,7 @@ import {
   createProduct,
   deleteProduct,
   updateProduct,
+  uploadProductImage,
   type ProductInput,
 } from "../api";
 
@@ -47,6 +48,12 @@ export function useUpdateProduct() {
       invalidate();
       toast.success("Producto actualizado");
     },
+  });
+}
+
+export function useUploadProductImage() {
+  return useMutation({
+    mutationFn: (file: File) => uploadProductImage(file),
   });
 }
 

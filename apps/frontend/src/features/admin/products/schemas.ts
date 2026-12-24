@@ -1,5 +1,25 @@
 import { z } from "zod";
 
+export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_UPLOAD_ACCEPT = "image/jpeg,image/png,image/webp";
+const IMAGE_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export function validateImageFile(file: File): string | null {
+  if (!IMAGE_UPLOAD_TYPES.includes(file.type)) {
+    return "Elegí una imagen JPEG, PNG o WebP.";
+  }
+
+  if (file.size <= 0) {
+    return "El archivo de imagen está vacío.";
+  }
+
+  if (file.size > IMAGE_UPLOAD_MAX_BYTES) {
+    return "La imagen no puede superar los 5 MB.";
+  }
+
+  return null;
+}
+
 export function parsePrice(value: string): number | null {
   const normalized = value.trim().replace(",", ".");
 

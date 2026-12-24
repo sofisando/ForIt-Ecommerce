@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parsePrice, parseStock, productSchema } from "./schemas";
+import {
+  IMAGE_UPLOAD_MAX_BYTES,
+  parsePrice,
+  parseStock,
+  productSchema,
+  validateImageFile,
+} from "./schemas";
 
 const base = {
   name: "Notebook",
@@ -68,5 +74,29 @@ describe("productSchema", () => {
     expect(parseStock("-2")).toBeNull();
     expect(parseStock("2.5")).toBeNull();
     expect(parseStock("abc")).toBeNull();
+  });
+
+  it("valida tipo, vacío y tamaño máximo de imagen", () => {
+    expect(
+      validateImageFile(new File(["jpg"], "foto.jpg", { type: "image/jpeg" })),
+    ).toBeNull();
+    expect(
+      validateImageFile(new File(["png"], "foto.png", { type: "image/png" })),
+    ).toBeNull();
+    expect(
+      validateImageFile(new File(["webp"], "foto.webp", { type: "image/webp" })),
+    ).toBeNull();
+    expect(
+      validateImageFile(new File(["svg"], "foto.svg", { type: "image/svg+xml" })),
+    ).toMatch(/JPEG, PNG o WebP/);
+    expect(
+      validateImageFile(new File([], "vacio.png", { type: "image/png" })),
+    ).toMatch(/vacío/);
+
+    const oversized = new File(["x"], "grande.png", { type: "image/png" });
+    Object.defineProperty(oversized, "size", {
+      value: IMAGE_UPLOAD_MAX_BYTES + 1,
+    });
+    expect(validateImageFile(oversized)).toMatch(/5 MB/);
   });
 });

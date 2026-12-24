@@ -31,8 +31,10 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  formData?: FormData;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  timeoutMs?: number;
   skipAuthRedirect?: boolean;
 }
 
@@ -43,8 +45,10 @@ export async function request<T>(
   const {
     method = "GET",
     body,
+    formData,
     headers,
     signal,
+    timeoutMs = 15_000,
     skipAuthRedirect = false,
   } = options;
 
@@ -53,11 +57,18 @@ export async function request<T>(
     credentials: "include",
     headers: {
       Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined && formData === undefined
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...headers,
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal: signal ?? AbortSignal.timeout(15_000),
+    body:
+      formData !== undefined
+        ? formData
+        : body !== undefined
+          ? JSON.stringify(body)
+          : undefined,
+    signal: signal ?? AbortSignal.timeout(timeoutMs),
   });
 
   const text = await response.text();
@@ -98,6 +109,11 @@ export const api = {
     body?: unknown,
     options?: Omit<RequestOptions, "method" | "body">,
   ) => request<T>(path, { ...options, method: "POST", body }),
+  postForm: <T>(
+    path: string,
+    formData: FormData,
+    options?: Omit<RequestOptions, "method" | "body" | "formData">,
+  ) => request<T>(path, { ...options, method: "POST", formData }),
   patch: <T>(
     path: string,
     body?: unknown,
