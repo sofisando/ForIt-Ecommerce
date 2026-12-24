@@ -20,6 +20,7 @@ La infraestructura de desarrollo utiliza **Docker Compose** para ejecutar Postgr
 * Docker Compose
 * JWT para autenticación
 * bcrypt para almacenamiento seguro de contraseñas
+* Cloudinary + multer para subida de imágenes de productos
 * Clean Architecture
 * Domain-Driven Design (DDD)
 
@@ -251,6 +252,16 @@ El script de desarrollo carga este archivo mediante Node.js:
 node --env-file=../../.dev.env --import tsx --watch --tsconfig tsconfig.json src/index.ts
 ```
 
+Para la subida de imágenes (Fase 4) el backend lee estas variables de Cloudinary:
+
+```text
+CLOUDINARY_CLOUD_NAME
+CLOUDINARY_API_KEY
+CLOUDINARY_API_SECRET
+```
+
+Se obtienen en el dashboard de Cloudinary (cuenta gratuita). Si faltan, el backend arranca normal pero `POST /uploads/images` responde `503`; el formulario de producto permite mientras tanto pegar una URL manual.
+
 ### Docker Compose
 
 Docker Compose utiliza:
@@ -284,6 +295,10 @@ DATABASE_URL_MIGRATOR
 DATABASE_URL_ADMIN
 
 JWT_SECRET
+
+CLOUDINARY_CLOUD_NAME
+CLOUDINARY_API_KEY
+CLOUDINARY_API_SECRET
 ```
 
 Las credenciales reales deben mantenerse fuera del código fuente.

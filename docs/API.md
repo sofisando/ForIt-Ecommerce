@@ -4,7 +4,7 @@ Base URL local: `http://localhost:3000` (el frontend de desarrollo lo consume v�
 
 ## Convenciones generales
 
-- Formato: JSON (`Content-Type: application/json`).
+- Formato: JSON (`Content-Type: application/json`) salvo la subida de imágenes (`multipart/form-data`).
 - Fechas: ISO 8601 (strings generados por JSON a partir de `Date`).
 - Autenticación: cookie httpOnly `access_token` (JWT) que setea `POST /users/login`.
 - Roles: `ADMIN`, `CLIENT`.
@@ -55,12 +55,14 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 | Status | Cuándo |
 |---|---|
-| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`) |
+| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`), imagen inválida/faltante/demasiado grande (`InvalidImageError`) |
 | `401` | Falta/invalidación de autenticación, contraseña incorrecta |
 | `403` | Usuario autenticado sin permiso para el rol (incluye `UnauthorizedError` de use cases) |
 | `404` | Usuario/producto/categoría/carrito/ítem de carrito/pedido/descuento no encontrado, o ruta inexistente |
 | `409` | Usuario/categoría/carrito ya existente, stock insuficiente, o código de descuento duplicado |
 | `500` | Error inesperado (se loguea en consola; no se exponen detalles) |
+| `502` | Falló la subida al proveedor de imágenes (`ImageUploadError`) |
+| `503` | Almacenamiento de imágenes sin configurar (`ImageStorageNotConfiguredError`) |
 
 ## Entidades de respuesta
 
@@ -392,6 +394,35 @@ Reglas de negocio y validación:
 - `dateFrom` debe ser anterior a `dateTo`; `PATCH` exige al menos un campo.
 - Los descuentos se calculan siempre en backend; los eliminar/modificar no alteran pedidos ya hechos porque el pedido guarda snapshots.
 
+## Subida de imágenes (`/uploads`)
+
+| Método | Endpoint | Rol | Entrada | Respuestas |
+|---|---|---|---|---|
+| `POST` | `/uploads/images` | `ADMIN` | `multipart/form-data` con campo `image` (un archivo) | `201` `{ "url": "https://..." }` / `400` / `401` / `403` / `502` / `503` |
+
+- Formatos permitidos: **JPEG, PNG o WebP**. Se valida el MIME y la firma real del archivo (magic bytes), así que un archivo renombrado o con MIME falso se rechaza con `400`.
+- Tamaño máximo: **5 MB** (`5 * 1024 * 1024` bytes). Archivo vacío, campo distinto de `image` o más de un archivo → `400`.
+- El backend sube la imagen a **Cloudinary** (carpeta `forit/products`), limita el tamaño a 1200×1200 px (`crop: limit`) y devuelve una URL segura con optimización automática (`q_auto,f_auto`).
+- La base solo guarda la URL en `Product.imageUrl`; el formulario de producto también permite pegar una URL manual como antes.
+- Si faltan `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` o `CLOUDINARY_API_SECRET`, el backend arranca normal y este endpoint responde `503 {"message":"Image storage is not configured"}`. Si Cloudinary rechaza/falla la subida → `502 {"message":"Image upload failed"}`.
+- No requiere migración de base de datos.
+
+Ejemplo:
+
+```bash
+curl -X POST http://localhost:3000/uploads/images \
+  -b cookies.txt \
+  -F "image=@foto-producto.jpg"
+```
+
+Respuesta:
+
+```json
+{
+  "url": "https://res.cloudinary.com/<cloud>/image/upload/c_limit,h_1200,w_1200,f_auto,q_auto/v.../forit/products/....jpg"
+}
+```
+
 ## Seed de datos demo
 
 El seed es idempotente y crea/actualiza:
@@ -421,5 +452,4 @@ pnpm --filter backend exec prisma db seed
 
 ## Próximas extensiones documentadas en el roadmap
 
-- Fase 3: descuentos.
-- Fase 4: imágenes en storage externo (R2/Supabase/Cloudinary), manteniendo `imageUrl` como contrato.
+- Fase 5: favoritos, variantes/stock por sucursal, reviews, reportes y OpenAPI/Swagger.
