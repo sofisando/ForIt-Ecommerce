@@ -7,10 +7,13 @@ import {
   CategoryNotFoundError,
   DiscountAlreadyExistsError,
   DiscountNotFoundError,
+  ImageStorageNotConfiguredError,
+  ImageUploadError,
   IncorrectPasswordError,
   InsufficientStockError,
   InvalidCouponError,
   InvalidDiscountError,
+  InvalidImageError,
   InvalidOrderStateError,
   OrderNotFoundError,
   PasswordReuseError,
@@ -59,6 +62,21 @@ describe("mapDomainError", () => {
     expect(mapDomainError(new InvalidCouponError())).toEqual({
       status: 400,
       message: "Invalid or expired coupon",
+    });
+    expect(mapDomainError(new InvalidImageError("Image is required"))).toEqual({
+      status: 400,
+      message: "Image is required",
+    });
+  });
+
+  test("maps image storage errors", () => {
+    expect(mapDomainError(new ImageUploadError("cloudinary failed"))).toEqual({
+      status: 502,
+      message: "Image upload failed",
+    });
+    expect(mapDomainError(new ImageStorageNotConfiguredError())).toEqual({
+      status: 503,
+      message: "Image storage is not configured",
     });
   });
 

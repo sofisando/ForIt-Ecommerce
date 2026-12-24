@@ -28,3 +28,7 @@ export class DiscountNotFoundError extends Error {}
 export class DiscountAlreadyExistsError extends Error {}
 export class InvalidDiscountError extends Error {}
 export class InvalidCouponError extends Error {}
+//image
+export class InvalidImageError extends Error {}
+export class ImageUploadError extends Error {}
+export class ImageStorageNotConfiguredError extends Error {}

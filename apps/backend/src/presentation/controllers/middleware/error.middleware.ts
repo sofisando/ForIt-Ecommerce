@@ -9,10 +9,13 @@ import {
   CategoryNotFoundError,
   DiscountAlreadyExistsError,
   DiscountNotFoundError,
+  ImageStorageNotConfiguredError,
+  ImageUploadError,
   IncorrectPasswordError,
   InsufficientStockError,
   InvalidCouponError,
   InvalidDiscountError,
+  InvalidImageError,
   InvalidOrderStateError,
   OrderNotFoundError,
   PasswordReuseError,
@@ -61,6 +64,15 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof InvalidCouponError) {
     return { status: 400, message: "Invalid or expired coupon" };
+  }
+  if (error instanceof InvalidImageError) {
+    return { status: 400, message: error.message };
+  }
+  if (error instanceof ImageUploadError) {
+    return { status: 502, message: "Image upload failed" };
+  }
+  if (error instanceof ImageStorageNotConfiguredError) {
+    return { status: 503, message: "Image storage is not configured" };
   }
 
   if (error instanceof UserAlreadyExistsError) {
@@ -124,6 +136,9 @@ export const errorHandler = (
   const mapped = mapDomainError(error);
 
   if (mapped) {
+    if (mapped.status >= 500) {
+      console.error(error);
+    }
     res.status(mapped.status).json({ message: mapped.message });
     return;
   }
