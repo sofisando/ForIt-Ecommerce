@@ -291,7 +291,7 @@ export function AdminDiscountFormPage() {
                 label="Código de cupón"
                 htmlFor="discount-code"
                 error={errors.code?.message}
-                hint="Opcional. 3 a 30 caracteres: letras, números, - o _. Vacío = oferta automática."
+                info="Opcional. 3 a 30 caracteres: letras, números, - o _. Vacío = oferta automática; con código se canjea como cupón en el carrito."
               >
                 <Input
                   id="discount-code"
@@ -309,6 +309,7 @@ export function AdminDiscountFormPage() {
                 label="Tipo"
                 htmlFor="discount-type"
                 error={errors.type?.message}
+                info="Porcentaje descuenta un % del precio de cada producto. Monto fijo descuenta un importe por unidad."
                 required
               >
                 <Select id="discount-type" {...register("type")}>
@@ -321,10 +322,10 @@ export function AdminDiscountFormPage() {
                 label={valueLabel}
                 htmlFor="discount-value"
                 error={errors.value?.message}
-                hint={
+                info={
                   selectedType === "PERCENTAGE"
-                    ? "Entre 1 y 100, hasta 2 decimales."
-                    : "Mayor a 0, hasta 2 decimales."
+                    ? "Entre 1 y 100, hasta 2 decimales. Se aplica sobre el precio de cada producto."
+                    : "Mayor a 0, hasta 2 decimales. Se descuenta por cada unidad del producto."
                 }
                 required
               >

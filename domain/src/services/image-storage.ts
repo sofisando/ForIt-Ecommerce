@@ -17,10 +17,12 @@ export interface ImageUploadInput {
 
 export interface UploadedImage {
   url: string;
+  publicId: string;
 }
 
 export interface ImageStorage {
   uploadImage(input: ImageUploadInput): Promise<UploadedImage>;
+  deleteImage(publicId: string): Promise<void>;
 }
 
 export interface ImageUploadFile {

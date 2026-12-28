@@ -86,6 +86,15 @@ export const productVariantSchema = z.object({
       (value) => parseStock(value) !== null,
       "Ingresá un número entero mayor o igual a 0",
     ),
+  imageUrl: z
+    .string()
+    .trim()
+    .refine(
+      isValidImageUrl,
+      "Usá una URL http/https válida o dejalo vacío",
+    )
+    .optional(),
+  imagePublicId: z.string().optional(),
 });
 
 export type ProductVariantFormValues = z.infer<typeof productVariantSchema>;
@@ -131,6 +140,7 @@ export const productSchema = z.object({
       isValidImageUrl,
       "Usá una URL http/https válida o dejalo vacío",
     ),
+  imagePublicId: z.string().optional(),
   price: z
     .string()
     .trim()

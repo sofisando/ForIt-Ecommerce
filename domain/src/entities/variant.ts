@@ -6,6 +6,8 @@ export class Variant extends Entity {
   private _name: string = "";
   private _price: Money | null = null;
   private _stock: number = 0;
+  private _imageUrl: string | null = null;
+  private _imagePublicId: string | null = null;
 
   constructor(params: {
     id: string;
@@ -13,6 +15,8 @@ export class Variant extends Entity {
     name: string;
     price?: Money | null;
     stock?: number;
+    imageUrl?: string | null;
+    imagePublicId?: string | null;
   }) {
     super(params.id);
 
@@ -20,6 +24,7 @@ export class Variant extends Entity {
     this.changeName(params.name);
     this.changePrice(params.price ?? null);
     this.changeStock(params.stock ?? 0);
+    this.changeImage(params.imageUrl ?? null, params.imagePublicId ?? null);
   }
 
   public readonly productId: string;
@@ -34,6 +39,14 @@ export class Variant extends Entity {
 
   get stock(): number {
     return this._stock;
+  }
+
+  get imageUrl(): string | null {
+    return this._imageUrl;
+  }
+
+  get imagePublicId(): string | null {
+    return this._imagePublicId;
   }
 
   changeName(name: string): void {
@@ -58,5 +71,11 @@ export class Variant extends Entity {
     }
 
     this._stock = stock;
+  }
+
+  changeImage(imageUrl: string | null, imagePublicId: string | null = null): void {
+    const normalizedUrl = imageUrl?.trim() || null;
+    this._imageUrl = normalizedUrl;
+    this._imagePublicId = normalizedUrl ? imagePublicId?.trim() || null : null;
   }
 }

@@ -92,6 +92,33 @@ describe("productSchema", () => {
         variants: [{ name: "Talle S", price: "", stock: "-1" }],
       }).success,
     ).toBe(false);
+
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [
+          {
+            name: "Rojo",
+            price: "",
+            stock: "2",
+            imageUrl: "https://example.com/rojo.jpg",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      productSchema.safeParse({
+        ...base,
+        variants: [
+          {
+            name: "Rojo",
+            price: "",
+            stock: "2",
+            imageUrl: "javascript:alert(1)",
+          },
+        ],
+      }).success,
+    ).toBe(false);
   });
 
   it("normaliza coma decimal al parsear precio", () => {

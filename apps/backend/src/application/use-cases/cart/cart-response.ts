@@ -116,7 +116,7 @@ export function toCartResponse(
         productId: item.productId,
         quantity: item.quantity,
         name: product.name,
-        imageUrl: product.imageUrl,
+        imageUrl: variant?.imageUrl ?? product.imageUrl,
         stock: variant ? variant.stock : product.stock,
         originalPrice: item.originalUnitPrice,
         price: item.finalUnitPrice,

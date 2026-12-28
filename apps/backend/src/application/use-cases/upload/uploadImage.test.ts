@@ -6,6 +6,7 @@ import {
   UserRole,
 } from "@forit/domain";
 import { describe, expect, test } from "vitest";
+import { MockedImageUploadRepository } from "@infra/repos/mocks/mock-image-upload-repo.js";
 import { MockImageStorage } from "@infra/services/mocks/mock-image-storage.js";
 import {
   createCloudinaryImageStorage,
@@ -22,6 +23,7 @@ const WEBP_BYTES = new Uint8Array([
 ]);
 
 const adminActor = { userId: "admin-1", role: UserRole.ADMIN };
+const imageUploadRepository = new MockedImageUploadRepository();
 
 describe("uploadImage", () => {
   test("uploads a valid JPEG as ADMIN and returns the storage URL", async () => {
@@ -29,7 +31,7 @@ describe("uploadImage", () => {
     imageStorage.nextUrl = "https://res.cloudinary.com/demo/image/upload/v1/img.jpg";
 
     const result = await uploadImage(
-      { imageStorage },
+      { imageStorage, imageUploadRepository },
       {
         actor: adminActor,
         file: {
@@ -40,7 +42,16 @@ describe("uploadImage", () => {
       },
     );
 
-    expect(result).toEqual({ url: imageStorage.nextUrl });
+    expect(result).toEqual({
+      url: imageStorage.nextUrl,
+      publicId: imageStorage.nextPublicId,
+    });
+    expect(
+      await imageUploadRepository.findByPublicId(imageStorage.nextPublicId),
+    ).toMatchObject({
+      publicId: imageStorage.nextPublicId,
+      url: imageStorage.nextUrl,
+    });
     expect(imageStorage.uploads).toHaveLength(1);
     expect(imageStorage.uploads[0]).toMatchObject({
       data: JPEG_BYTES,
@@ -52,7 +63,7 @@ describe("uploadImage", () => {
     const imageStorage = new MockImageStorage();
 
     await uploadImage(
-      { imageStorage },
+      { imageStorage, imageUploadRepository },
       {
         actor: adminActor,
         file: {
@@ -63,7 +74,7 @@ describe("uploadImage", () => {
       },
     );
     await uploadImage(
-      { imageStorage },
+      { imageStorage, imageUploadRepository },
       {
         actor: adminActor,
         file: {
@@ -85,7 +96,7 @@ describe("uploadImage", () => {
 
     await expect(
       uploadImage(
-        { imageStorage },
+        { imageStorage, imageUploadRepository },
         {
           actor: { userId: "client-1", role: UserRole.CLIENT },
           file: {
@@ -104,7 +115,7 @@ describe("uploadImage", () => {
 
     await expect(
       uploadImage(
-        { imageStorage },
+        { imageStorage, imageUploadRepository },
         {
           actor: adminActor,
           file: { data: new Uint8Array(), mimeType: "image/jpeg", size: 0 },
@@ -114,7 +125,7 @@ describe("uploadImage", () => {
 
     await expect(
       uploadImage(
-        { imageStorage },
+        { imageStorage, imageUploadRepository },
         {
           actor: adminActor,
           file: {
@@ -134,7 +145,7 @@ describe("uploadImage", () => {
 
     await expect(
       uploadImage(
-        { imageStorage },
+        { imageStorage, imageUploadRepository },
         {
           actor: adminActor,
           file: {
@@ -148,7 +159,7 @@ describe("uploadImage", () => {
 
     await expect(
       uploadImage(
-        { imageStorage },
+        { imageStorage, imageUploadRepository },
         {
           actor: adminActor,
           file: {

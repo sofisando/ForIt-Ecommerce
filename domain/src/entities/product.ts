@@ -10,6 +10,7 @@ export class Product extends Entity {
     private _price: Money,
     private _categoryId: string,
     private _stock: number = 0,
+    private _imagePublicId: string | null = null,
     //se utiliza con _ porque sino da conflicto con el getter, para mantener el encapsulamiento se maneja con _
   ) {
     super(id);
@@ -39,6 +40,9 @@ export class Product extends Entity {
   get imageUrl() {
     return this._imageUrl;
   }
+  get imagePublicId(): string | null {
+    return this._imagePublicId;
+  }
   get price() {
     return this._price;
   }
@@ -58,6 +62,9 @@ export class Product extends Entity {
   }
   changeImageUrl(newImageUrl: string): void {
     this._imageUrl = newImageUrl;
+  }
+  changeImagePublicId(newImagePublicId: string | null): void {
+    this._imagePublicId = newImagePublicId;
   }
   changePrice(newPrice: Money) {
     this._price = newPrice;

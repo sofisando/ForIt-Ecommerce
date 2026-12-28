@@ -39,6 +39,8 @@ const imageUrlSchema = z
     "imageUrl must be a valid URL",
   );
 
+const imagePublicIdSchema = z.string().trim().min(1).max(512);
+
 const priceSchema = z
   .number()
   .finite()
@@ -60,6 +62,8 @@ const variantFields = {
   name: z.string().trim().min(1, "Variant name is required").max(80),
   price: priceSchema.nullable().optional(),
   stock: stockSchema,
+  imageUrl: imageUrlSchema.nullable().optional(),
+  imagePublicId: imagePublicIdSchema.nullable().optional(),
 };
 
 const createVariantSchema = z.object(variantFields);
@@ -95,6 +99,7 @@ export const createProductSchema = z.object({
   name: nameSchema,
   description: descriptionSchema,
   imageUrl: imageUrlSchema,
+  imagePublicId: imagePublicIdSchema.nullable().optional(),
   price: priceSchema,
   stock: stockSchema.optional(),
   categoryId: categoryIdSchema,
@@ -110,6 +115,7 @@ export const updateProductSchema = z
     name: nameSchema.optional(),
     description: descriptionSchema.optional(),
     imageUrl: imageUrlSchema.optional(),
+    imagePublicId: imagePublicIdSchema.nullable().optional(),
     price: priceSchema.optional(),
     stock: stockSchema.optional(),
     categoryId: categoryIdSchema.optional(),

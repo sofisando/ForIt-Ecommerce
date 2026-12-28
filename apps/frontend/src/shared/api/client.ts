@@ -36,6 +36,7 @@ interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   skipAuthRedirect?: boolean;
+  keepalive?: boolean;
 }
 
 export async function request<T>(
@@ -50,6 +51,7 @@ export async function request<T>(
     signal,
     timeoutMs = 15_000,
     skipAuthRedirect = false,
+    keepalive = false,
   } = options;
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -69,6 +71,7 @@ export async function request<T>(
           ? JSON.stringify(body)
           : undefined,
     signal: signal ?? AbortSignal.timeout(timeoutMs),
+    keepalive,
   });
 
   const text = await response.text();

@@ -5,7 +5,10 @@ import {
   requireRole,
   uploadImageMiddleware,
 } from "@presentation/controllers/middleware/index.js";
-import { uploadImageController } from "@presentation/controllers/upload.controller.js";
+import {
+  releaseImageController,
+  uploadImageController,
+} from "@presentation/controllers/upload.controller.js";
 
 const router = Router();
 
@@ -15,6 +18,13 @@ router.post(
   requireRole(UserRole.ADMIN),
   uploadImageMiddleware,
   uploadImageController,
+);
+
+router.delete(
+  "/images",
+  authMiddleware,
+  requireRole(UserRole.ADMIN),
+  releaseImageController,
 );
 
 export default router;

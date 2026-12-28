@@ -103,7 +103,10 @@ describe("api client", () => {
 
   it("envía FormData como multipart sin Content-Type JSON", async () => {
     fetchMock.mockResolvedValue(
-      mockResponse(201, { url: "https://res.cloudinary.com/demo/img.jpg" }),
+      mockResponse(201, {
+        url: "https://res.cloudinary.com/demo/img.jpg",
+        publicId: "forit/products/img",
+      }),
     );
     const formData = new FormData();
     formData.append(
@@ -115,6 +118,7 @@ describe("api client", () => {
       api.postForm("/uploads/images", formData),
     ).resolves.toEqual({
       url: "https://res.cloudinary.com/demo/img.jpg",
+      publicId: "forit/products/img",
     });
 
     const [, init] = fetchMock.mock.calls[0] ?? [];

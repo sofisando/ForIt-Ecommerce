@@ -8,9 +8,11 @@ import {
 } from "@app/use-cases/index.js";
 import {
   discountRepository,
+  imageUploadRepository,
   productRepository,
   variantRepository,
 } from "@infra/container/repositories.js";
+import { imageStorage } from "@infra/container/services.js";
 import { ProductMapper } from "@infra/mappers/product.mapper.js";
 import {
   createProductSchema,
@@ -89,6 +91,7 @@ export const createProductController = async (req: Request, res: Response) => {
     {
       productRepository,
       variantRepository,
+      imageUploadRepository,
     },
     { actor, dto },
   );
@@ -117,7 +120,10 @@ export const deleteProductController = async (req: Request, res: Response) => {
 
   const { id } = deleteProductParamSchema.parse(req.params);
 
-  await deleteProduct({ productRepository }, { actor, dto: { id } });
+  await deleteProduct(
+    { productRepository, variantRepository, imageStorage },
+    { actor, dto: { id } },
+  );
   res.status(204).send();
 };
 
@@ -134,7 +140,12 @@ export const updateProductController = async (req: Request, res: Response) => {
   const dto = updateProductSchema.parse(req.body);
 
   const updatedProduct = await updateProduct(
-    { productRepository, variantRepository },
+    {
+      productRepository,
+      variantRepository,
+      imageStorage,
+      imageUploadRepository,
+    },
     { actor, id, dto },
   );
 

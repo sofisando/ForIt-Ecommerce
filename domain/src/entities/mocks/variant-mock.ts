@@ -7,6 +7,8 @@ export function variantMock(opts?: {
   name?: string;
   price?: Money | null;
   stock?: number;
+  imageUrl?: string | null;
+  imagePublicId?: string | null;
 }): Variant {
   return new Variant({
     id: opts?.id ?? crypto.randomUUID(),
@@ -14,5 +16,7 @@ export function variantMock(opts?: {
     name: opts?.name ?? "Opción demo",
     price: opts?.price ?? null,
     stock: opts?.stock ?? 10,
+    imageUrl: opts?.imageUrl ?? null,
+    imagePublicId: opts?.imagePublicId ?? null,
   });
 }

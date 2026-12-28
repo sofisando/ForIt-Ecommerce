@@ -55,13 +55,13 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 | Status | Cuándo |
 |---|---|
-| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`), variante inválida/faltante (`InvalidVariantError`, p. ej. producto con opciones sin `variantId`), imagen inválida/faltante/demasiado grande (`InvalidImageError`) |
+| `400` | Validación de entrada, JSON inválido, `PasswordReuseError`, carrito vacío, transición de estado de pedido inválida, `InvalidDiscountError`, `InvalidCouponError` (`"Invalid or expired coupon"`), variante inválida/faltante (`InvalidVariantError`, p. ej. producto con opciones sin `variantId`), imagen inválida/faltante/demasiado grande o `imagePublicId` no registrado/vencido/URL no coincidente (`InvalidImageError`) |
 | `401` | Falta/invalidación de autenticación, contraseña incorrecta |
 | `403` | Usuario autenticado sin permiso para el rol (incluye `UnauthorizedError` de use cases) |
 | `404` | Usuario/producto/categoría/variante/carrito/ítem de carrito/pedido/descuento no encontrado, o ruta inexistente |
 | `409` | Usuario/categoría/carrito ya existente, stock insuficiente, o código de descuento duplicado |
 | `500` | Error inesperado (se loguea en consola; no se exponen detalles) |
-| `502` | Falló la subida al proveedor de imágenes (`ImageUploadError`) |
+| `502` | Falló la subida o el borrado en el proveedor de imágenes (`ImageUploadError`/`ImageDeleteError`) |
 | `503` | Almacenamiento de imágenes sin configurar (`ImageStorageNotConfiguredError`) |
 
 ## Entidades de respuesta
@@ -97,7 +97,8 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
         "type": "PERCENTAGE",
         "value": 20
       },
-      "stock": 4
+      "stock": 4,
+      "imageUrl": "https://placehold.co/600x600/ff0000"
     }
   ]
 }
@@ -105,6 +106,7 @@ Los DTOs de entrada se validan con zod en `presentation/validation/`. Un error d
 
 - Sin variantes: `variants: []`; `stock` es el stock base, `finalPrice`/`discount` se calculan sobre `price`.
 - Con variantes: cada opción tiene su propio `stock`; `price` puede ser `null` (hereda el precio base del producto) o un precio propio; `effectivePrice` es el precio antes de ofertas y `finalPrice`/`discount` aplican la mejor oferta automática vigente sobre ese precio. En el producto, `stock` es la suma del stock de sus opciones y `finalPrice`/`discount` reflejan la opción más barata.
+- `variants[].imageUrl` es la imagen opcional de la opción (`null` si no tiene); el cliente usa la imagen principal del producto como fallback.
 - `stock` y `finalPrice` son siempre calculados por el backend; los cupones no se reflejan en el catálogo, solo en carrito/checkout.
 
 ### CategoryResponseDTO
@@ -186,7 +188,7 @@ Nunca incluye `passwordHash` ni `DNI`.
 }
 ```
 
-Los precios y descuentos siempre los calcula el backend: primero la mejor oferta automática por ítem (sin acumular ofertas entre sí) y luego el cupón (uno por pedido) sobre el subtotal ya con ofertas. Si el cupón guardado en el carrito dejó de estar vigente o de aplicar, la respuesta lo expone en `couponCode` con `coupon: null` y sin descuento; `checkout` en ese caso falla con `InvalidCouponError` (`400`). En ítems con variante, `originalPrice`/`price`/`stock` corresponden a la opción elegida (`variantId`/`variant` solo aparecen cuando hay variante).
+Los precios y descuentos siempre los calcula el backend: primero la mejor oferta automática por ítem (sin acumular ofertas entre sí) y luego el cupón (uno por pedido) sobre el subtotal ya con ofertas. Si el cupón guardado en el carrito dejó de estar vigente o de aplicar, la respuesta lo expone en `couponCode` con `coupon: null` y sin descuento; `checkout` en ese caso falla con `InvalidCouponError` (`400`). En ítems con variante, `originalPrice`/`price`/`stock` corresponden a la opción elegida (`variantId`/`variant` solo aparecen cuando hay variante). `imageUrl` del ítem usa la imagen de la variante elegida si existe; si no, la imagen principal del producto. Lo mismo aplica al snapshot `imageUrl` de `OrderItem`.
 
 ### OrderResponseDTO
 
@@ -234,7 +236,7 @@ Los precios y descuentos siempre los calcula el backend: primero la mejor oferta
 }
 ```
 
-Los campos de descuento y la variante (`variant: { id, name }`) son snapshots persistidos al hacer checkout: siguen visibles aunque la regla o la opción se modifiquen/eliminen después. `variant` se omite en ítems sin opción. `coupon` guarda nombre/tipo/valor/monto del cupón aplicado (o `null`).
+Los campos de descuento, la variante (`variant: { id, name }`) y `imageUrl` son snapshots persistidos al hacer checkout: siguen visibles aunque la regla, la opción o las imágenes del producto se modifiquen/eliminen después. `imageUrl` toma la imagen de la variante elegida si existe; si no, la del producto. `variant` se omite en ítems sin opción. `coupon` guarda nombre/tipo/valor/monto del cupón aplicado (o `null`).
 
 Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
 
@@ -276,13 +278,20 @@ Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
 {
   "name": "Producto",
   "description": "Descripción",
-  "imageUrl": "https://example.com/imagen.jpg",
+  "imageUrl": "https://res.cloudinary.com/.../forit/products/principal.jpg",
+  "imagePublicId": "forit/products/principal",
   "price": 1299.99,
   "stock": 10,
   "categoryId": "uuid",
   "variants": [
     { "name": "Talle S", "price": null, "stock": 3 },
-    { "name": "Talle M", "price": 1399.99, "stock": 5 }
+    {
+      "name": "Talle M",
+      "price": 1399.99,
+      "stock": 5,
+      "imageUrl": "https://res.cloudinary.com/.../forit/products/talle-m.jpg",
+      "imagePublicId": "forit/products/talle-m"
+    }
   ]
 }
 ```
@@ -291,10 +300,13 @@ Reglas de validación destacadas:
 - `name`: requerido, hasta 120 caracteres.
 - `description`: requerido, hasta 2000 caracteres.
 - `imageUrl`: requerido; puede ser vacío (`""`) o una URL válida (`http`/`https` u otra parseable por `URL.canParse`).
+- `imagePublicId`: opcional/anulable; si `imageUrl` no está vacía es obligatorio que corresponda a una subida registrada por `POST /uploads/images` con exactamente la misma URL (si falta, no existe o no coincide → `400 InvalidImageError`). Es el mecanismo para que backend borre el asset al reemplazar/quitar/eliminar. Si `imageUrl` es `""`, `imagePublicId` debe omitirse/`null`. No se admiten URLs manuales nuevas.
 - `price`: número finito, mayor a `0`, máximo 2 decimales.
 - `stock`: entero `>= 0`; opcional al crear (default `0`) y editable por `PATCH`. Cuando el producto tiene variantes, el stock disponible para la venta es el de cada variante (el stock base queda ignorado).
 - `categoryId`: requerido.
-- `variants`: opcional (hasta 50 opciones). Cada opción tiene `name` (requerido, hasta 80 caracteres, único por producto sin distinguir mayúsculas), `price` (precio propio opcional; `null`, `undefined` o vacío en el form hereda el precio base) y `stock` (entero `>= 0`). En `PATCH`, enviar `variants` reemplaza el conjunto: las opciones con `id` se actualizan, las que no lo tienen se crean y las omitidas se eliminan (`404` si un `id` no pertenece al producto). Si el producto tiene variantes, el cliente debe elegir una para agregarlo al carrito.
+- `variants`: opcional (hasta 50 opciones). Cada opción tiene `name` (requerido, hasta 80 caracteres, único por producto sin distinguir mayúsculas), `price` (precio propio opcional; `null`, `undefined` o vacío en el form hereda el precio base), `stock` (entero `>= 0`), `imageUrl` (opcional/anulable; `""`/`null` = sin imagen propia → fallback a la imagen principal) e `imagePublicId` (opcional/anulable con las mismas reglas que el del producto). En `PATCH`, enviar `variants` reemplaza el conjunto: las opciones con `id` se actualizan, las que no lo tienen se crean y las omitidas se eliminan (`404` si un `id` no pertenece al producto). Si el producto tiene variantes, el cliente debe elegir una para agregarlo al carrito.
+- En `PATCH`, si `imageUrl` no cambia se conserva el `imagePublicId` existente (permite seguir editando productos legacy/seed con imágenes externas sin `publicId`); si la imagen cambia a una URL no vacía se exige el `publicId` pendiente nuevo de una subida. Al persistir un reemplazo/eliminación se borran automáticamente los assets anteriores en Cloudinary (best-effort: un fallo se loguea sin revertir la operación). `DELETE /products/delete/:id` también borra las imágenes del producto y sus variantes.
+- No se admiten videos.
 - `PATCH`: todos los campos son opcionales, pero se exige al menos uno.
 - Filtros: `search` busca en nombre y descripción (case-insensitive); `minPrice` no puede ser mayor que `maxPrice`.
 
@@ -440,14 +452,16 @@ Reglas:
 
 | Método | Endpoint | Rol | Entrada | Respuestas |
 |---|---|---|---|---|
-| `POST` | `/uploads/images` | `ADMIN` | `multipart/form-data` con campo `image` (un archivo) | `201` `{ "url": "https://..." }` / `400` / `401` / `403` / `502` / `503` |
+| `POST` | `/uploads/images` | `ADMIN` | `multipart/form-data` con campo `image` (un archivo) | `201` `{ "url": "https://...", "publicId": "forit/products/..." }` / `400` / `401` / `403` / `502` / `503` |
+| `DELETE` | `/uploads/images` | `ADMIN` | query `publicId` (requerido) | `204` / `400` / `401` / `403` / `502` / `503` |
 
 - Formatos permitidos: **JPEG, PNG o WebP**. Se valida el MIME y la firma real del archivo (magic bytes), así que un archivo renombrado o con MIME falso se rechaza con `400`.
 - Tamaño máximo: **5 MB** (`5 * 1024 * 1024` bytes). Archivo vacío, campo distinto de `image` o más de un archivo → `400`.
-- El backend sube la imagen a **Cloudinary** (carpeta `forit/products`), limita el tamaño a 1200×1200 px (`crop: limit`) y devuelve una URL segura con optimización automática (`q_auto,f_auto`).
-- La base solo guarda la URL en `Product.imageUrl`; el formulario de producto también permite pegar una URL manual como antes.
-- Si faltan `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` o `CLOUDINARY_API_SECRET`, el backend arranca normal y este endpoint responde `503 {"message":"Image storage is not configured"}`. Si Cloudinary rechaza/falla la subida → `502 {"message":"Image upload failed"}`.
-- No requiere migración de base de datos.
+- El backend sube la imagen a **Cloudinary** (carpeta `forit/products`), limita el tamaño a 1200×1200 px (`crop: limit`) y devuelve una URL segura con optimización automática (`q_auto,f_auto`) más su `publicId`.
+- Cada subida se registra en la tabla `ImageUpload` como pendiente de asociar. `Product.imageUrl`/`imagePublicId` y `Variant.imageUrl`/`imagePublicId` persisten las imágenes; el formulario admin de productos sube únicamente archivos (sin campo de URL manual). No hay soporte de videos.
+- `DELETE /uploads/images?publicId=...`: si el asset ya está referenciado por un producto o variante, solo elimina el registro pendiente; si no está referenciado, lo borra en Cloudinary (`invalidate: true`) y elimina el registro. Es idempotente: un `publicId` sin registro pendiente devuelve `204`.
+- **Limpieza automática de abandonados:** las subidas pendientes con más de **24 hs** se revisan al arrancar el backend y cada hora (`cleanupAbandonedImages`): se borran en Cloudinary las no referenciadas y se conserva el asset (quitando la fila) si quedó referenciado por un fallo parcial; los fallos de borrado se reintentan en la próxima corrida.
+- Si faltan `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` o `CLOUDINARY_API_SECRET`, el backend arranca normal y estos endpoints responden `503 {"message":"Image storage is not configured"}`. Si Cloudinary rechaza/falla la subida o el borrado → `502` (`"Image upload failed"` / `"Image deletion failed"`).
 
 Ejemplo:
 
@@ -455,13 +469,17 @@ Ejemplo:
 curl -X POST http://localhost:3000/uploads/images \
   -b cookies.txt \
   -F "image=@foto-producto.jpg"
+
+curl -X DELETE "http://localhost:3000/uploads/images?publicId=forit%2Fproducts%2Fabc123" \
+  -b cookies.txt
 ```
 
-Respuesta:
+Respuesta de subida:
 
 ```json
 {
-  "url": "https://res.cloudinary.com/<cloud>/image/upload/c_limit,h_1200,w_1200,f_auto,q_auto/v.../forit/products/....jpg"
+  "url": "https://res.cloudinary.com/<cloud>/image/upload/c_limit,h_1200,w_1200,f_auto,q_auto/v.../forit/products/....jpg",
+  "publicId": "forit/products/...."
 }
 ```
 

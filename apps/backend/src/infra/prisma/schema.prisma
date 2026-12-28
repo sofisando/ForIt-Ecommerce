@@ -36,6 +36,7 @@ model Product {
   name        String
   description String
   imageUrl    String
+  imagePublicId String?
   price       Decimal    @db.Decimal(10, 2)
   stock       Int        @default(0)
   categoryId  String
@@ -59,16 +60,29 @@ model Favorite {
 }
 
 model Variant {
-  id        String     @id @default(uuid())
-  name      String     // "Rojo", "Talle M", "350 ml"
-  price     Decimal?   @db.Decimal(10, 2) // null = usa el precio base del producto
-  stock     Int        @default(0)
-  productId String
-  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
-  cartItems CartItem[]
+  id            String     @id @default(uuid())
+  name          String     // "Rojo", "Talle M", "350 ml"
+  price         Decimal?   @db.Decimal(10, 2) // null = usa el precio base del producto
+  stock         Int        @default(0)
+  imageUrl      String?
+  imagePublicId String?
+  productId     String
+  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems     CartItem[]
 
   @@unique([productId, name])
   @@index([productId])
+}
+
+// Subidas de imagen todavía no asociadas a un producto/variante.
+// Se usan para liberar assets abandonados (formularios sin guardar, pestañas cerradas).
+model ImageUpload {
+  id        String   @id @default(uuid())
+  publicId  String   @unique
+  url       String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 enum DiscountType {

@@ -125,6 +125,7 @@ export function ProductDetailPage() {
   const displayStock = selectedVariant
     ? selectedVariant.stock
     : product.stock;
+  const displayImageUrl = selectedVariant?.imageUrl || product.imageUrl;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -133,7 +134,14 @@ export function ProductDetailPage() {
       <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div className="overflow-hidden rounded-3xl border border-line bg-surface p-2 shadow-card">
           <div className="aspect-square overflow-hidden rounded-[1.25rem] bg-ink-100">
-            <ProductImage src={product.imageUrl} alt={product.name} />
+            <ProductImage
+              src={displayImageUrl}
+              alt={
+                selectedVariant?.imageUrl
+                  ? `${product.name} - ${selectedVariant.name}`
+                  : product.name
+              }
+            />
           </div>
         </div>
 

@@ -9,6 +9,7 @@ import {
   CategoryNotFoundError,
   DiscountAlreadyExistsError,
   DiscountNotFoundError,
+  ImageDeleteError,
   ImageStorageNotConfiguredError,
   ImageUploadError,
   IncorrectPasswordError,
@@ -78,6 +79,9 @@ export function mapDomainError(error: unknown): MappedError | null {
   }
   if (error instanceof ImageUploadError) {
     return { status: 502, message: "Image upload failed" };
+  }
+  if (error instanceof ImageDeleteError) {
+    return { status: 502, message: "Image deletion failed" };
   }
   if (error instanceof ImageStorageNotConfiguredError) {
     return { status: 503, message: "Image storage is not configured" };

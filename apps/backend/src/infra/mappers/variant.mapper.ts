@@ -10,6 +10,8 @@ export class VariantMapper {
       name: row.name,
       price: row.price === null ? null : new Money(row.price.toNumber()),
       stock: row.stock,
+      imageUrl: row.imageUrl ?? null,
+      imagePublicId: row.imagePublicId ?? null,
     });
   }
 
@@ -23,6 +25,8 @@ export class VariantMapper {
           ? null
           : new Decimal(variant.price.toNumber()),
       stock: variant.stock,
+      imageUrl: variant.imageUrl,
+      imagePublicId: variant.imagePublicId,
     };
   }
 }

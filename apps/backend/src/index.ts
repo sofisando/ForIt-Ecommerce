@@ -9,6 +9,9 @@ import discountRoutes from "./presentation/routes/discount.routes.js"
 import uploadRoutes from "./presentation/routes/upload.routes.js"
 import favoriteRoutes from "./presentation/routes/favorite.routes.js"
 import { errorHandler } from "./presentation/controllers/middleware/index.js";
+import { cleanupAbandonedImages } from "./application/use-cases/index.js";
+import { imageUploadRepository } from "./infra/container/repositories.js";
+import { imageStorage } from "./infra/container/services.js";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -34,6 +37,20 @@ app.use(errorHandler);
 
 app.listen(port, () => {
   console.log(`Servidor backend escuchando en http://localhost:${port}`);
+
+  void cleanupAbandonedImages({ imageStorage, imageUploadRepository }).catch(
+    (error) => console.error("Abandoned image cleanup failed:", error),
+  );
+
+  const cleanupTimer = setInterval(
+    () => {
+      void cleanupAbandonedImages({ imageStorage, imageUploadRepository }).catch(
+        (error) => console.error("Abandoned image cleanup failed:", error),
+      );
+    },
+    60 * 60 * 1000,
+  );
+  cleanupTimer.unref();
 });
 
 export default app;

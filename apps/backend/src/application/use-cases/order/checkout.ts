@@ -126,7 +126,7 @@ export async function checkout(
     return {
       productId: product.id,
       name: product.name,
-      imageUrl: product.imageUrl,
+      imageUrl: line.resolved.variant?.imageUrl ?? product.imageUrl,
       price: item.finalUnitPrice,
       originalPrice: item.originalUnitPrice,
       quantity: item.quantity,

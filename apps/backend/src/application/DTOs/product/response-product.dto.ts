@@ -15,6 +15,7 @@ export interface ProductVariantResponseDTO {
   finalPrice: number;
   discount: ProductDiscountDTO | null;
   stock: number;
+  imageUrl: string | null;
 }
 
 export interface ProductResponseDTO {

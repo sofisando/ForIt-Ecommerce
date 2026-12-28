@@ -29,6 +29,7 @@ export class ProductMapper {
       new Money(prismaProduct.price.toNumber()),
       prismaProduct.categoryId,
       prismaProduct.stock,
+      prismaProduct.imagePublicId ?? null,
     );
   }
 
@@ -38,6 +39,7 @@ export class ProductMapper {
       name: product.name,
       description: product.description,
       imageUrl: product.imageUrl,
+      imagePublicId: product.imagePublicId,
       price: new Decimal(product.price.toNumber()),
       stock: product.stock,
       categoryId: product.categoryId,
@@ -84,6 +86,7 @@ export class ProductMapper {
           finalPrice: bestOffer ? bestOffer.finalUnitPrice : effectivePrice,
           discount: ProductMapper.toDiscountDTO(bestOffer),
           stock: variant.stock,
+          imageUrl: variant.imageUrl,
         };
       });
 

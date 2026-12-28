@@ -51,7 +51,7 @@ const VARIANT_PRODUCT = {
   id: "p-var",
   name: "Remera Demo",
   description: "Remera con opciones.",
-  imageUrl: "",
+  imageUrl: "https://cdn.test/base.jpg",
   price: 100,
   finalPrice: 100,
   discount: null,
@@ -66,6 +66,7 @@ const VARIANT_PRODUCT = {
       finalPrice: 100,
       discount: null,
       stock: 3,
+      imageUrl: null,
     },
     {
       id: "v-m",
@@ -75,6 +76,7 @@ const VARIANT_PRODUCT = {
       finalPrice: 140,
       discount: null,
       stock: 4,
+      imageUrl: "https://cdn.test/talle-m.jpg",
     },
   ],
 };
@@ -158,6 +160,15 @@ function setupFetch({ me, loginAs, categories }: MockOptions) {
     }
     if (path.endsWith("/products/update/p-var") && method === "PATCH") {
       return json(200, VARIANT_PRODUCT);
+    }
+    if (path.endsWith("/uploads/images") && method === "POST") {
+      return json(201, {
+        url: "https://cdn.test/uploaded.jpg",
+        publicId: "forit/products/uploaded",
+      });
+    }
+    if (path.endsWith("/uploads/images") && method === "DELETE") {
+      return json(204);
     }
     if (path.endsWith("/favorites") && method === "GET") {
       return json(200, { items: [FAVORITE_PRODUCT], total: 1 });
@@ -538,6 +549,28 @@ describe("rutas y control de acceso", () => {
     ).toBeInTheDocument();
   });
 
+  it("ADMIN ve las ayudas contextuales en el formulario de descuento", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({ me: { status: 200, body: ADMIN } }),
+    );
+    renderAt("/admin/descuentos/nuevo");
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Más información sobre Código de cupón",
+      }),
+    ).toHaveAttribute("aria-describedby", "discount-code-info");
+    expect(
+      screen.getByRole("button", { name: "Más información sobre Tipo" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Más información sobre Porcentaje (%)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Más información sobre Nombre" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("CLIENT en /admin/descuentos va a /sin-permiso", async () => {
     fetchMock.mockImplementation(
       setupFetch({ me: { status: 200, body: CLIENT } }),
@@ -563,11 +596,17 @@ describe("rutas y control de acceso", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Stock disponible: 3/)).toBeInTheDocument();
     expect(screen.getByText(/100,00/, { selector: "p" })).toBeInTheDocument();
+    expect(
+      screen.getByAltText("Remera Demo"),
+    ).toHaveAttribute("src", "https://cdn.test/base.jpg");
 
     fireEvent.click(screen.getByRole("radio", { name: /Talle M/ }));
 
     expect(await screen.findByText(/Stock disponible: 4/)).toBeInTheDocument();
     expect(screen.getByText(/140,00/, { selector: "p" })).toBeInTheDocument();
+    expect(
+      screen.getByAltText("Remera Demo - Talle M"),
+    ).toHaveAttribute("src", "https://cdn.test/talle-m.jpg");
 
     fireEvent.click(
       screen.getByRole("button", { name: /agregar al carrito/i }),
@@ -600,6 +639,12 @@ describe("rutas y control de acceso", () => {
     const router = renderAt("/admin/productos/nuevo");
 
     const nameInput = await screen.findByLabelText(/^Nombre/);
+    expect(
+      screen.queryByLabelText(/URL manual/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Más información sobre Precio" }),
+    ).toHaveAttribute("aria-describedby", "product-price-info");
     fireEvent.change(nameInput, { target: { value: "Remera" } });
     fireEvent.change(
       screen.getByLabelText(/^Precio/, { selector: "#product-price" }),
@@ -623,6 +668,14 @@ describe("rutas y control de acceso", () => {
     fireEvent.change(screen.getByLabelText(/^Nombre de la opción/), {
       target: { value: "Talle M" },
     });
+    expect(
+      screen.getByRole("button", {
+        name: "Más información sobre Precio propio",
+      }),
+    ).toHaveAttribute("aria-describedby", "variant-price-0-info");
+    expect(
+      screen.getByText(/reemplaza al precio base para esta opción/i),
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^Precio propio/), {
       target: { value: "140" },
     });
@@ -650,10 +703,15 @@ describe("rutas y control de acceso", () => {
         String(url).endsWith("/products/create") && init?.method === "POST",
     );
     const body = JSON.parse(String(createCall?.[1]?.body)) as {
-      variants: { name: string; price: number | null; stock: number }[];
+      variants: {
+        name: string;
+        price: number | null;
+        stock: number;
+        imageUrl: string;
+      }[];
     };
     expect(body.variants).toEqual([
-      { name: "Talle M", price: 140, stock: 4 },
+      { name: "Talle M", price: 140, stock: 4, imageUrl: "" },
     ]);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/admin/productos"),
@@ -709,14 +767,170 @@ describe("rutas y control de acceso", () => {
         init?.method === "PATCH",
     );
     const body = JSON.parse(String(updateCall?.[1]?.body)) as {
-      variants: { id?: string; name: string; price: number | null; stock: number }[];
+      variants: {
+        id?: string;
+        name: string;
+        price: number | null;
+        stock: number;
+        imageUrl: string;
+      }[];
     };
     expect(body.variants).toEqual([
-      { id: "v-s", name: "Talle S", price: null, stock: 3 },
-      { id: "v-m", name: "Talle M", price: 140, stock: 4 },
+      { id: "v-s", name: "Talle S", price: null, stock: 3, imageUrl: "" },
+      {
+        id: "v-m",
+        name: "Talle M",
+        price: 140,
+        stock: 4,
+        imageUrl: "https://cdn.test/talle-m.jpg",
+      },
     ]);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/admin/productos"),
+    );
+  });
+
+  it("ADMIN sube una imagen de opción y la envía al crear el producto", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({
+        me: { status: 200, body: ADMIN },
+        categories: {
+          items: [{ id: "c1", name: "Ropa" }],
+          total: 1,
+          page: 1,
+          limit: 100,
+        },
+      }),
+    );
+    renderAt("/admin/productos/nuevo");
+
+    await screen.findByLabelText(/^Nombre/);
+    fireEvent.change(screen.getByLabelText(/^Nombre/), {
+      target: { value: "Remera" },
+    });
+    fireEvent.change(
+      screen.getByLabelText(/^Precio/, { selector: "#product-price" }),
+      { target: { value: "100" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(/^Stock/, { selector: "#product-stock" }),
+      { target: { value: "0" } },
+    );
+    await screen.findByRole("option", { name: "Ropa" });
+    fireEvent.change(screen.getByLabelText(/^Categoría/), {
+      target: { value: "c1" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Descripción/), {
+      target: { value: "Remera de algodón" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /agregar opción/i }),
+    );
+    fireEvent.change(screen.getByLabelText(/^Nombre de la opción/), {
+      target: { value: "Talle M" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Precio propio/), {
+      target: { value: "140" },
+    });
+    fireEvent.change(
+      screen.getByLabelText(/^Stock/, { selector: "#variant-stock-0" }),
+      { target: { value: "4" } },
+    );
+
+    const fileInput = screen.getByLabelText(/^Imagen de la opción/, {
+      selector: "#variant-image-upload-0",
+    });
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(["fake-jpeg"], "opcion.jpg", { type: "image/jpeg" })],
+      },
+    });
+
+    expect(
+      await screen.findByAltText("Vista previa de la opción 1"),
+    ).toHaveAttribute("src", "https://cdn.test/uploaded.jpg");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /crear producto/i }),
+    );
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).endsWith("/products/create") &&
+            init?.method === "POST",
+        ),
+      ).toBe(true),
+    );
+
+    const createCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url).endsWith("/products/create") && init?.method === "POST",
+    );
+    const body = JSON.parse(String(createCall?.[1]?.body)) as {
+      variants: {
+        name: string;
+        price: number | null;
+        stock: number;
+        imageUrl: string;
+        imagePublicId?: string;
+      }[];
+    };
+    expect(body.variants).toEqual([
+      {
+        name: "Talle M",
+        price: 140,
+        stock: 4,
+        imageUrl: "https://cdn.test/uploaded.jpg",
+        imagePublicId: "forit/products/uploaded",
+      },
+    ]);
+  });
+
+  it("ADMIN libera la imagen subida si abandona el formulario", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({
+        me: { status: 200, body: ADMIN },
+        categories: {
+          items: [{ id: "c1", name: "Ropa" }],
+          total: 1,
+          page: 1,
+          limit: 100,
+        },
+      }),
+    );
+    renderAt("/admin/productos/nuevo");
+
+    await screen.findByLabelText(/^Nombre/);
+    fireEvent.click(
+      screen.getByRole("button", { name: /agregar opción/i }),
+    );
+
+    const fileInput = screen.getByLabelText(/^Imagen de la opción/, {
+      selector: "#variant-image-upload-0",
+    });
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(["fake-jpeg"], "opcion.jpg", { type: "image/jpeg" })],
+      },
+    });
+
+    expect(
+      await screen.findByAltText("Vista previa de la opción 1"),
+    ).toHaveAttribute("src", "https://cdn.test/uploaded.jpg");
+
+    fireEvent.click(screen.getByRole("link", { name: /cancelar/i }));
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url).includes(
+              "/uploads/images?publicId=forit%2Fproducts%2Fuploaded",
+            ) && init?.method === "DELETE",
+        ),
+      ).toBe(true),
     );
   });
 

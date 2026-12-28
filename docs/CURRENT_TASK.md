@@ -5,93 +5,101 @@
 Fase 5 — Extras:
 - **5.1 Favoritos:** implementado y verificado en local (2026-12-23).
 - **5.2 Variantes:** implementado y verificado en local (2026-12-23): una sola opción seleccionable por producto, con stock propio y precio propio opcional (fallback al precio base del producto).
+- **5.3 Imágenes por variante y limpieza automática de assets:** implementado y verificado con tests/builds + smoke directo de Cloudinary (2026-12-27). Sin videos por decisión de la usuaria.
 - **Reviews/valoraciones y dashboard analítico:** postergados según pedido de la usuaria.
 
-Los cambios de Fase 5 (favoritos + variantes) quedaron incorporados a `add_frontend`.
+Los cambios de Fase 5 (favoritos + variantes) están commiteados/pusheados en `57cc46a` sobre `origin/add_frontend`; la implementación 5.3 quedó en el working tree local sin commit (pendiente de pedido explícito).
 
-## Estado de la rama y el entorno (2026-12-23)
+## Estado de la rama y el entorno (2026-12-27)
 
-- Rama `add_frontend`; Fase 4 commiteada en `6e80ccb` y Fase 5 (favoritos + variantes) incorporada el 2026-12-24.
-- Desarrollo local con PostgreSQL local `for_it`/`sofi`.
-- Migraciones locales aplicadas: `20261224010920_fase5_favorites` (tabla `Favorite`) y `20261224020000_fase5_variants` (columnas `Variant.price/stock`, `CartItem.variantId`, índices únicos y FKs). Prisma Client regenerado.
-- Docker/PostgreSQL 17/roles `forit_*` siguen pospuestos; ambas migraciones de Fase 5 quedan pendientes en Docker.
-- Hay servidores de desarrollo locales levantados en terminales de la usuaria (backend watch en puerto 3000 y Vite en 5173); no se cerraron.
+- Rama `add_frontend`; último commit/push conocido de la usuaria: `57cc46a feat: add favorites and product variants (phase 5)`.
+- Desarrollo local con PostgreSQL local `for_it`/`sofi`; al cerrar esta sesión PostgreSQL local y los servidores de desarrollo (backend 3000 / Vite 5173) no estaban levantados.
+- Migraciones locales aplicadas: `20261224010920_fase5_favorites`, `20261224020000_fase5_variants` y `20261224032153_variant_images_cleanup`. Prisma Client regenerado.
+- Docker/PostgreSQL 17/roles `forit_*` siguen pospuestos; las tres migraciones de Fase 5 quedan pendientes en Docker.
 
 ## Implementado — Favoritos (5.1)
 
-### Dominio (`@forit/domain`)
-
-- `domain/src/entities/favorite.ts`: entidad `Favorite` (`userId`, `productId`, `createdAt`).
-- `domain/src/repos/favorite-repository.ts`: `FavoriteRepository` (`getByUserId`, `findByUserAndProduct`, `save`, `deleteByUserAndProduct`).
-
-### Backend
-
-- Prisma: modelo `Favorite` con `@@unique([userId, productId])`, índice `(userId, createdAt)` y FK `onDelete: Cascade` a `User`/`Product`; relaciones `favorites` en ambos. Migración `20261224010920_fase5_favorites`.
-- `infra/repos/favorite-repo-implementation.ts` + `infra/mappers/favorite.mapper.ts`; `favoriteRepository` en `infra/container/repositories.ts`.
-- Use cases `application/use-cases/favorite/`: `listFavorites`, `addFavorite`, `removeFavorite` (solo `CLIENT`, alta/baja idempotentes, `404` si el producto no existe).
-- Presentación: `favorite.controller.ts`, `favorite.routes.ts`, `favorite.schema.ts`; montado `/favorites` en `index.ts`.
-  - `GET /favorites` (CLIENT) → `{ items: ProductResponseDTO[], total }` con mejor oferta activa calculada en controller.
-  - `POST /favorites/:productId` (CLIENT) → `201 { productId, createdAt }` / `404`.
-  - `DELETE /favorites/:productId` (CLIENT) → `204`.
-
-### Frontend (`apps/frontend`)
-
-- `features/favorites/api.ts`, `hooks/use-favorites.ts` (toggle optimista con rollback e invalidación), `components/FavoriteButton.tsx` (oculto para ADMIN; anónimo va a login con `from`), `pages/FavoritesPage.tsx`.
-- `ProductCard` con corazón superpuesto; `ProductDetailPage` con botón de favoritos.
-- `app/routes.tsx`: `/favoritos` protegida para CLIENT; `features/auth/routing.ts`: `canAccess` contempla `/favoritos`.
-- Navbar (`PublicLayout`) y `UserMenu`: links de favoritos para CLIENT; `queryKeys.favorites`.
+- Dominio: entidad `Favorite` y `FavoriteRepository`.
+- Backend: modelo Prisma `Favorite` (unique `userId+productId`, cascade), repo/mapper, use cases `listFavorites`/`addFavorite`/`removeFavorite` (solo `CLIENT`, idempotentes), rutas `GET /favorites`, `POST /favorites/:productId`, `DELETE /favorites/:productId`.
+- Frontend: `features/favorites`, `FavoriteButton` en tarjetas/detalle (oculto ADMIN, anónimo → login), página `/favoritos` y links en navbar/menú; toggle optimista + invalidación.
 
 ## Implementado — Variantes (5.2)
 
+- Dominio: `Variant` (`name`, `price: Money | null`, `stock`, `productId`), `VariantRepository`; errores `VariantNotFoundError`/`InvalidVariantError`; líneas de carrito y snapshots de pedido con `variantId`/`variant { id, name }`.
+- Backend: Prisma `Variant` (unique `productId+name`, cascade) y `CartItem.variantId`; `VariantMapper`/`VariantRepositoryPrisma`; variantes embebidas en create/update/response de producto; `resolveProductVariant` valida selección/precio/stock en carrito y checkout; checkout/transición `CANCELED` descuentan/repone stock por variante; ofertas/cupones sobre precio efectivo de la opción.
+- Frontend: selector de opción en detalle con precio/stock en vivo; carrito/pedido con etiqueta “Opción” y key por variante; admin con `useFieldArray` (nombre, precio opcional, stock); tarjetas muestran “Desde” la opción más barata.
+
+## Implementado — Imágenes por variante y limpieza automática (5.3, 2026-12-27)
+
+### Decisiones
+
+- Una imagen opcional por variante (`Variant.imageUrl`), con fallback a la imagen principal del producto en detalle/carrito/pedido cuando la opción no tiene imagen. Sin videos.
+- `UploadedImage` pasa a `{ url, publicId }`; `ImageStorage` suma `deleteImage(publicId)` con `invalidate: true` en Cloudinary.
+- Se registra cada subida en la tabla `ImageUpload` (pendiente de asociar) para validar `publicId` al guardar y limpiar assets huérfanos/abandonados (TTL 24 hs; ejecución al arrancar + cada hora + liberación explícita desde el formulario).
+- Los borrados de assets viejos al reemplazar/eliminar/borrar producto son best-effort después de persistir: si Cloudinary falla se loguea y la operación principal no se revierte.
+- **Sin URL manual en el formulario admin (2026-12-28):** se quitó el campo de URL manual; la imagen principal y las de variante se suben únicamente por archivo y las gestiona Cloudinary. En backend, toda imagen nueva/no vacía exige `imagePublicId` de una subida pendiente (se conservan las imágenes legacy/seed existentes si el `PATCH` no cambia su `imageUrl`).
+
 ### Dominio (`@forit/domain`)
 
-- `domain/src/entities/variant.ts`: `Variant` (`name`, `price: Money | null`, `stock`, `productId`), validaciones de nombre/stock/precio; `variantMock`.
-- `domain/src/errors/types-errors.ts`: `VariantNotFoundError`, `InvalidVariantError`.
-- `domain/src/repos/variant-repository.ts`: `VariantRepository` (`getByIds`, `getByProductId`, `getByProductIds`, `getAll`, `save`, `delete`).
-- `Cart`/`CartItem`: identidad de línea por `productId` + `variantId`; `Order`/`ProductInOrder`: snapshot `variant?: { id, name }`.
-- `domain/src/services/discount-pricing.ts`: `variantId` en líneas; el descuento se calcula sobre el precio efectivo de la opción.
+- `domain/src/services/image-storage.ts`: `UploadedImage { url, publicId }`; `ImageStorage.deleteImage(publicId)`.
+- `domain/src/errors/types-errors.ts`: `ImageDeleteError`.
+- `domain/src/entities/product.ts`: `imagePublicId` (`changeImagePublicId`).
+- `domain/src/entities/variant.ts`: `imageUrl`/`imagePublicId` (`changeImage`, ambos `null` si no hay URL).
+- `domain/src/repos/image-upload-repository.ts`: `PendingImageUpload` e `ImageUploadRepository` (`save`, `findByPublicId`, `deleteByPublicId`, `findCreatedBefore`, `isPublicIdReferenced`).
+- Mocks `productMock`/`variantMock` ampliados; build de dominio actualizado en `dist`.
 
 ### Backend
 
-- Prisma: `Variant` `{ name, price Decimal(10,2)?, stock Int @default(0), productId }` con unique `(productId, name)` y FK cascade; `CartItem.variantId` nullable con relación cascade y unique `(cartId, productId, variantId)`. Migración `20261224020000_fase5_variants` aplicada en local y Prisma Client regenerado.
-- `VariantMapper`, `VariantRepositoryPrisma` y `variantRepository` en el container; mock de tests `mock-variant-repo.ts`.
-- Productos: DTOs de entrada/salida con `variants`; `ProductMapper.toResponseDTO` devuelve por opción `price`, `effectivePrice`, `finalPrice`, `discount`, `stock` y en el producto suma de stock y `finalPrice` de la opción más barata. `createProduct`/`updateProduct` validan nombres únicos y sincronizan opciones (crear/actualizar/eliminar); schema zod valida `variants` (máx. 50).
-- `resolveProductVariant`: si el producto tiene variantes exige `variantId` (`400 InvalidVariantError`), valida pertenencia (`404 VariantNotFoundError`) y resuelve precio (`variant.price ?? product.price`) y stock de la variante.
-- Carrito: `addItemToCart`, `updateCartItemQuantity`, `removeCartItem`, `clearCart`, `getCartByUserId`, `applyCoupon`, `removeCouponFromCart` reciben `variantRepository`; endpoints aceptan `variantId` (query en `DELETE /carts/removeItem/:productId`); `cart-response` devuelve `variantId`/`variant` cuando corresponde.
-- Checkout/pedidos: valida variante y stock; `checkout` guarda `variant` en el snapshot; `OrderRepositoryPrisma.createFromCart` descuenta stock de la variante (o del producto si no hay variante); `updateState(CANCELED)` repone stock de la variante; `OrderMapper` parsea el snapshot. Productos sin variantes conservan el comportamiento anterior.
-- Error middleware: `VariantNotFoundError` → `404`, `InvalidVariantError` → `400`.
+- Prisma: `Product.imagePublicId` nullable, `Variant.imageUrl`/`imagePublicId` nullable y modelo `ImageUpload { id, publicId @unique, url, createdAt }` con índice `createdAt`. Migración local `20261224032153_variant_images_cleanup` aplicada y Prisma Client regenerado.
+- `CloudinaryImageStorage.uploadImage` devuelve `{ url, publicId }`; `deleteImage` llama `uploader.destroy(publicId, { resource_type: "image", invalidate: true })` y lanza `ImageDeleteError` (mapeada a `502`).
+- `ImageUploadRepositoryPrisma` + `MockedImageUploadRepository`; `imageUploadRepository` en el container.
+- `product-image.ts`: normalización, validación de `publicId` contra upload pendiente y URL coincidente, unicidad en el request, consumo de pendientes usados y borrado best-effort de assets (con log de fallas).
+- `createProduct`: acepta `imagePublicId` de producto y `imageUrl`/`imagePublicId` por variante; toda `imageUrl` no vacía exige `publicId` pendiente y coincidente; valida y consume pendientes tras persistir.
+- `updateProduct`: conserva imágenes no enviadas (incluidas legacy sin `publicId`); si cambia `imageUrl` a un valor no vacío exige `publicId` pendiente y coincidente; guarda imágenes por variante; borra assets reemplazados/eliminados de producto y variantes después de persistir.
+- `deleteProduct`: borra assets del producto y de sus variantes después de eliminar el producto (los `publicId` se leen antes).
+- `uploadImage`: registra upload pendiente (si falla el registro intenta borrar el asset recién subido y propaga el error) y responde `{ url, publicId }`.
+- `releaseImage` (`DELETE /uploads/images?publicId=...`, ADMIN): si el asset está referenciado solo quita el registro pendiente; si no, lo borra en Cloudinary y quita el registro.
+- `cleanupAbandonedImages`: TTL 24 hs; borra assets no referenciados y su fila, conserva referenciados (quita la fila) y reintenta fallidos; corre al iniciar `index.ts` y cada hora con timer `unref`.
+- DTOs/mappers: `ProductResponseDTO.variants[].imageUrl` (nullable), variante expone `imageUrl`/`imagePublicId` en DTO Prisma interno, producto `imagePublicId`; `ProductMapper`/`VariantMapper` actualizados.
+- Carrito (`cart-response.ts`) y checkout (`checkout.ts`): `imageUrl` de la línea/snapshot usa `variant.imageUrl ?? product.imageUrl`.
+- Validación zod: `imagePublicId` opcional/anulable en producto y variantes; `releaseImageQuerySchema` para `DELETE /uploads/images`; error middleware suma `ImageDeleteError` → `502`.
+- Rutas/controllers de producto y upload actualizados con las nuevas dependencias.
 
 ### Frontend (`apps/frontend`)
 
-- Tipos `ProductVariant`, `ItemVariantSnapshot` y variante en `Product`, `CartItem` y `OrderItem`.
-- `ProductDetailPage`: selector `radiogroup` de opciones con precio/stock en vivo, selección inicial de la primera opción con stock, precio original/descuento por opción y envío de `variantId` a `AddToCartButton`.
-- `ProductCard`: muestra “Desde” el precio de la opción más barata cuando hay variantes.
-- Carrito: `api.ts`/`use-cart.ts` envían `variantId` en add/update/remove; `CartPage` usa key y acciones por `productId` + variante, muestra “Opción: …” y labels accesibles con variante.
-- Admin de productos: `schemas.ts` valida filas de opciones (nombre único, precio opcional vacío = precio base, stock entero ≥ 0); `ProductFormPage` usa `useFieldArray` para agregar/quitar opciones y envía `variants` en create/update; `api.ts` tipa `ProductVariantInput`.
-- `OrderItemsList`: key por `productId` + variante y muestra `· nombre variante`.
+- Tipos: `ProductVariant.imageUrl: string | null`; inputs admin con `imagePublicId` y `imageUrl`/`imagePublicId` por variante; `UploadImageResponse { url, publicId }`.
+- `shared/api/client.ts`: opción `keepalive` en requests (usada por la liberación best-effort al abandonar el formulario).
+- `admin/products/api.ts`: `releaseUploadedImage(publicId)` con `DELETE /uploads/images?publicId=...` y `keepalive: true`.
+- `ProductFormPage`:
+  - Imagen principal: solo subida por archivo (sin campo de URL manual); guarda `imageUrl`/`imagePublicId`; al reemplazar/quitar libera el upload pendiente previo.
+  - Cada opción: subida/preview/quitar imagen opcional con aviso de fallback a imagen principal; al quitar opción libera su upload pendiente.
+  - Limpieza de uploads provisionales al cancelar/volver/desmontar/`pagehide`; al guardar con éxito limpia la lista sin liberar lo ya consumido.
+  - Ajuste visual: en las filas de variantes, `Precio propio` ya no muestra texto de ayuda debajo del input (el placeholder dice “Vacío = base”), y la fila usa alineación superior (`sm:items-start`) con el botón Quitar a la altura del input, así Nombre, Precio propio y Stock quedan siempre alineados a la misma altura aunque aparezca un error debajo de otro campo.
+  - Ayudas contextuales (2026-12-28): `Field` admite `info` y muestra un icono `i` accesible al lado de cada label; al pasar el mouse o enfocar con teclado/tap aparece un tooltip con qué cargar y cómo funciona el precio/stock base. Todos los campos de `ProductFormPage` (incluidas las opciones) usan estas ayudas en lugar de hints inferiores. En `AdminDiscountFormPage` se agregaron solo donde hacía falta aclarar: Código de cupón (oferta automática vs cupón), Tipo (porcentaje vs monto fijo) y valor (rango y si aplica % o monto por unidad).
+- `ProductDetailPage`: al elegir variante muestra `variant.imageUrl` si existe; si no, la imagen principal (alt incluye nombre de variante cuando hay imagen propia).
+- Carrito/pedido ya renderizan `item.imageUrl`; ahora backend envía la imagen de la variante elegida con fallback.
 
-## Verificación (2026-12-23)
+## Verificación (2026-12-27)
 
 - `pnpm --filter @forit/domain build`: **OK**.
-- `pnpm --filter backend build`: **OK**.
-- Backend tests: **120 passed en 28 archivos** (nuevo `variants-fase5.test.ts` con 7 tests: creación con variantes/precio fallback, nombres duplicados/rol, update sync, carrito con líneas por variante/stock/precio, checkout snapshot, respuesta de producto y pricing; más expectativas de errores de variante en middleware).
-- Smoke de API local de variantes (`/tmp/opencode/smoke-variants.mjs`): alta de producto con 2 opciones, respuesta pública con variantes, `400` sin variante, `404` variante inexistente, dos líneas de carrito con precios/stock por opción, actualización de cantidad, `409` por exceso de stock, checkout con snapshot y stock descontado por variante, cancelación con stock repuesto y limpieza de producto/pedido temporales.
-- Smoke de API local `/favorites` (`/tmp/opencode/smoke-favorites.mjs`): 401 anónimo, 403 ADMIN, alta/listado/idempotencia/baja y 404 producto inexistente; favorito de prueba eliminado.
-- Frontend: `npx tsc --noEmit` **OK**, `npm run lint` **OK**, `npm run test` **54 tests passed en 8 archivos** (nuevos casos de schema de variantes, detalle + selector + addToCart con `variantId`, alta y edición admin con opciones conservando ids y render de variante en pedido), `npm run build` **OK** (warning conocido de chunk >500 kB y comentarios de zod).
-- Cloudinary: credenciales cargadas en `.dev.env`/`.env` (ignorados por git) y subida real de imagen verificada por la usuaria en local (2026-12-24).
-- Temperatura: corridas secuenciales controladas; picos ~50–53 °C, sin superar 60 °C.
+- `pnpm --filter backend build`: **OK** (tras `prisma generate`).
+- Backend tests: **129 passed en 29 archivos** (`pnpm --filter backend exec vitest run`), incluyendo nuevo `images-fase5.test.ts` (creación con uploads pendientes, rechazo de `publicId` no registrado/URL no coincidente, reemplazo/borrado de assets de producto y variantes, borrado de producto, respuesta con imagen de variante, carrito/checkout con fallback, `releaseImage`, `cleanupAbandonedImages` con frescos/referenciados/fallidos) y rechazo en `create-product` de una `imageUrl` manual sin subida pendiente.
+- Frontend: `npm run lint` **OK**, `npm run test` **57 passed en 8 archivos**, `npm run build` (`tsc --noEmit && vite build`) **OK** (warnings conocidos de chunk >500 kB y comentarios de zod). Tests en `routes.test.tsx`: subida de imagen de opción y envío de `imageUrl`/`imagePublicId` al crear; liberación con `DELETE` al cancelar; imagen de variante en detalle; ausencia del campo de URL manual; payload admin actualizado; iconos `i` de ayuda accesibles en campos de producto, opción y descuento.
+- Cloudinary real: smoke directo del adapter compilado con credenciales de `.dev.env` — subida de PNG 1×1, `deleteImage(publicId)` con `invalidate: true` y verificación posterior `404` al consultar el recurso; asset temporal eliminado.
+- Temperatura: corridas secuenciales controladas; picos ~50–57 °C, sin superar 60 °C.
 
 ## Pendiente / no verificado
 
-- **Prueba manual en navegador:** favoritos y variantes (alta/edición de opciones en admin, selector en detalle, carrito/pedido con variante, stock/checkout/cancelación), además de flujos de fases anteriores.
-- **Reviews y dashboard analítico:** definir más adelante.
-- **Commit/push de Fase 5 (favoritos + variantes):** requiere pedido explícito de la usuaria (seguimiento en inglés).
-- **Docker/PostgreSQL 17/roles `forit_*` y migraciones acumuladas** (`20261224010920_fase5_favorites`, `20261224020000_fase5_variants`): siguen pendientes.
-- **Producción/Cloudinary:** pasar `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en el entorno de deploy (el `.env` local no se commitea).
+- **Smoke integral de API/DB local:** no ejecutado al cerrar porque PostgreSQL local y el backend no estaban levantados; falta probar con API real el flujo completo upload → create/update/delete de producto y variantes → `DELETE /uploads/images`, y la limpieza de `ImageUpload` contra Postgres.
+- **Prueba manual en navegador:** imágenes por variante en detalle/carrito/pedido/admin, reemplazo/quitar/subida abandonada, fallback y flujos previos de Fase 5.
+- **Commit/push de 5.3:** requiere pedido explícito de la usuaria (mensajes en inglés).
+- **Docker/PostgreSQL 17/roles `forit_*` y migraciones acumuladas** (`20261224010920_fase5_favorites`, `20261224020000_fase5_variants`, `20261224032153_variant_images_cleanup`): pendientes.
+- **Producción/Cloudinary:** configurar `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en deploy (`.env` local no se commitea).
 - **Fase 0.7:** falta test de integración automatizado con DB; sin e2e ni CI.
+- **Reviews y dashboard analítico:** definir más adelante.
 
 ## Próximos pasos
 
-1. Probar manualmente favoritos y variantes en navegador contra el backend local.
-2. Si la usuaria lo pide, commitear y pushear Fase 5 en `add_frontend` (mensajes en inglés).
+1. Con PostgreSQL/backend levantados, correr smoke de API/DB del flujo de imágenes y limpieza; luego probar en navegador.
+2. Si la usuaria lo pide, commitear y pushear 5.3 en `add_frontend` (mensajes en inglés).
 3. Retomar Docker/PostgreSQL 17 con las migraciones nuevas o seguir con Fase 0.7 (integración con DB) / reviews / dashboard según prioridad.

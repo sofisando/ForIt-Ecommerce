@@ -7,3 +7,4 @@ export * from './mock-product-repo.js';
 // export * from './mock-stock-repo.js';
 export * from './mock-user-repo.js';
 export * from './mock-variant-repo.js';
+export * from './mock-image-upload-repo.js';

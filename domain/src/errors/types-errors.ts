@@ -34,4 +34,5 @@ export class InvalidCouponError extends Error {}
 //image
 export class InvalidImageError extends Error {}
 export class ImageUploadError extends Error {}
+export class ImageDeleteError extends Error {}
 export class ImageStorageNotConfiguredError extends Error {}

@@ -1,5 +1,7 @@
 import { productMock, ProductNotFoundError, UnauthorizedError, UserRole } from "@forit/domain";
 import { MockedProductRepository } from "@infra/repos/mocks/index.js";
+import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
+import { MockImageStorage } from "@infra/services/mocks/mock-image-storage.js";
 import { describe, test, expect } from "vitest";
 import { deleteProduct } from "./delete-product.js";
 
@@ -8,10 +10,12 @@ describe("deleteProduct", async () => {
     productMock({ id: "1" }),
     productMock({ id: "2" }),
   ]);
+  const variantRepository = new MockedVariantRepository();
+  const imageStorage = new MockImageStorage();
 
   test("Should delete product", async () => {
     const result = await deleteProduct(
-      { productRepository },
+      { productRepository, variantRepository, imageStorage },
       { actor: { userId: "user-1", role: UserRole.ADMIN }, dto: { id: "1" } },
     );
     expect(result).toBeUndefined();
@@ -23,7 +27,7 @@ describe("deleteProduct", async () => {
   test("Should return error if product not found", async () => {
     await expect(
       deleteProduct(
-        { productRepository },
+        { productRepository, variantRepository, imageStorage },
         {
           actor: { userId: "user-1", role: UserRole.ADMIN },
           dto: { id: "999" },
@@ -36,7 +40,7 @@ describe("deleteProduct", async () => {
   test("Should return error if user is not ADMIN", async () => {
     await expect(
       deleteProduct(
-        { productRepository },
+        { productRepository, variantRepository, imageStorage },
         {
           actor: { userId: "user-2", role: UserRole.CLIENT },
           dto: { id: "1" },

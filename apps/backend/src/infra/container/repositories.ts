@@ -4,6 +4,7 @@ import {
   CategoryRepositoryPrisma,
   DiscountRepositoryPrisma,
   FavoriteRepositoryPrisma,
+  ImageUploadRepositoryPrisma,
   OrderRepositoryPrisma,
   ProductRepositoryPrisma,
   VariantRepositoryPrisma,
@@ -16,3 +17,4 @@ export const orderRepository = new OrderRepositoryPrisma(prisma);
 export const discountRepository = new DiscountRepositoryPrisma(prisma);
 export const favoriteRepository = new FavoriteRepositoryPrisma(prisma);
 export const variantRepository = new VariantRepositoryPrisma(prisma);
+export const imageUploadRepository = new ImageUploadRepositoryPrisma(prisma);

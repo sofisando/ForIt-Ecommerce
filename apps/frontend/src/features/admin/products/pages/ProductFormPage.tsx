@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ImagePlus, PackageX, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, type ChangeEvent } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -26,7 +26,7 @@ import { Input } from "@/shared/ui/input";
 import { Select } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Textarea } from "@/shared/ui/textarea";
-import type { ProductInput } from "../api";
+import { releaseUploadedImage, type ProductInput } from "../api";
 import { useAdminProduct } from "../hooks/use-admin-products";
 import {
   useCreateProduct,
@@ -75,8 +75,40 @@ export function ProductFormPage() {
   const updateProduct = useUpdateProduct();
   const uploadImage = useUploadProductImage();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const pendingUploadsRef = useRef<Set<string>>(new Set());
   const isPending = createProduct.isPending || updateProduct.isPending;
   const isUploading = uploadImage.isPending;
+
+  const releasePublicId = useCallback((publicId: string) => {
+    const normalized = publicId.trim();
+
+    if (!normalized) return;
+
+    pendingUploadsRef.current.delete(normalized);
+    void releaseUploadedImage(normalized).catch(() => {});
+  }, []);
+
+  const releasePendingUploads = useCallback(() => {
+    const publicIds = Array.from(pendingUploadsRef.current);
+    pendingUploadsRef.current.clear();
+
+    for (const publicId of publicIds) {
+      void releaseUploadedImage(publicId).catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      releasePendingUploads();
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      releasePendingUploads();
+    };
+  }, [releasePendingUploads]);
 
   const {
     control,
@@ -84,6 +116,7 @@ export function ProductFormPage() {
     handleSubmit,
     reset,
     setValue,
+    getValues,
     watch,
     setError,
     clearErrors,
@@ -94,6 +127,7 @@ export function ProductFormPage() {
       name: "",
       description: "",
       imageUrl: "",
+      imagePublicId: "",
       price: "",
       stock: "0",
       categoryId: "",
@@ -107,6 +141,7 @@ export function ProductFormPage() {
   });
 
   const imageUrl = watch("imageUrl");
+  const watchedVariants = watch("variants") ?? [];
 
   useEffect(() => {
     const product = productQuery.data;
@@ -117,6 +152,7 @@ export function ProductFormPage() {
       name: product.name,
       description: product.description,
       imageUrl: product.imageUrl,
+      imagePublicId: "",
       price: String(product.price),
       stock: String(product.stock),
       categoryId: product.categoryId,
@@ -125,6 +161,8 @@ export function ProductFormPage() {
         name: variant.name,
         price: variant.price === null ? "" : String(variant.price),
         stock: String(variant.stock),
+        imageUrl: variant.imageUrl ?? "",
+        imagePublicId: "",
       })),
     });
   }, [isEdit, productQuery.data, reset]);
@@ -188,22 +226,32 @@ export function ProductFormPage() {
       return;
     }
 
+    const productImagePublicId = values.imagePublicId?.trim();
     const input: ProductInput = {
       name: values.name.trim(),
       description: values.description.trim(),
       imageUrl: values.imageUrl.trim(),
+      ...(productImagePublicId
+        ? { imagePublicId: productImagePublicId }
+        : {}),
       price,
       stock,
       categoryId: values.categoryId,
-      variants: (values.variants ?? []).map((variant) => ({
-        ...(variant.id ? { id: variant.id } : {}),
-        name: variant.name.trim(),
-        price:
-          variant.price.trim() === ""
-            ? null
-            : parsePrice(variant.price) ?? null,
-        stock: parseStock(variant.stock) ?? 0,
-      })),
+      variants: (values.variants ?? []).map((variant) => {
+        const imagePublicId = variant.imagePublicId?.trim();
+
+        return {
+          ...(variant.id ? { id: variant.id } : {}),
+          name: variant.name.trim(),
+          price:
+            variant.price.trim() === ""
+              ? null
+              : parsePrice(variant.price) ?? null,
+          stock: parseStock(variant.stock) ?? 0,
+          imageUrl: variant.imageUrl?.trim() ?? "",
+          ...(imagePublicId ? { imagePublicId } : {}),
+        };
+      }),
     };
 
     try {
@@ -213,6 +261,7 @@ export function ProductFormPage() {
         await createProduct.mutateAsync(input);
       }
 
+      pendingUploadsRef.current.clear();
       navigate("/admin/productos", { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -254,11 +303,21 @@ export function ProductFormPage() {
     }
 
     try {
+      const previousPublicId = getValues("imagePublicId")?.trim();
       const result = await uploadImage.mutateAsync(file);
       setValue("imageUrl", result.url, {
         shouldDirty: true,
         shouldValidate: true,
       });
+      setValue("imagePublicId", result.publicId, {
+        shouldDirty: true,
+      });
+      pendingUploadsRef.current.add(result.publicId);
+
+      if (previousPublicId && previousPublicId !== result.publicId) {
+        releasePublicId(previousPublicId);
+      }
+
       toast.success("Imagen subida. Guardá el producto para aplicar los cambios.");
     } catch (error) {
       setError("imageUrl", {
@@ -273,12 +332,99 @@ export function ProductFormPage() {
   };
 
   const handleRemoveImage = () => {
+    const currentPublicId = getValues("imagePublicId")?.trim();
+
+    if (currentPublicId) {
+      releasePublicId(currentPublicId);
+    }
+
     setValue("imageUrl", "", { shouldDirty: true, shouldValidate: true });
+    setValue("imagePublicId", "", { shouldDirty: true });
     clearErrors("imageUrl");
 
     if (imageInputRef.current) {
       imageInputRef.current.value = "";
     }
+  };
+
+  const handleVariantImageSelected = async (
+    index: number,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const input = event.target;
+    const file = input.files?.[0];
+
+    if (!file) return;
+
+    const errorField = `variants.${index}.imageUrl` as const;
+    clearErrors(errorField);
+
+    const clientError = validateImageFile(file);
+
+    if (clientError) {
+      setError(errorField, { type: "server", message: clientError });
+      input.value = "";
+      return;
+    }
+
+    try {
+      const previousPublicId = getValues(
+        `variants.${index}.imagePublicId`,
+      )?.trim();
+      const result = await uploadImage.mutateAsync(file);
+      setValue(`variants.${index}.imageUrl`, result.url, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setValue(`variants.${index}.imagePublicId`, result.publicId, {
+        shouldDirty: true,
+      });
+      pendingUploadsRef.current.add(result.publicId);
+
+      if (previousPublicId && previousPublicId !== result.publicId) {
+        releasePublicId(previousPublicId);
+      }
+
+      toast.success(
+        "Imagen de la opción subida. Guardá el producto para aplicar los cambios.",
+      );
+    } catch (error) {
+      setError(errorField, {
+        type: "server",
+        message: getUploadErrorMessage(error),
+      });
+    } finally {
+      input.value = "";
+    }
+  };
+
+  const handleRemoveVariantImage = (index: number) => {
+    const currentPublicId = getValues(
+      `variants.${index}.imagePublicId`,
+    )?.trim();
+
+    if (currentPublicId) {
+      releasePublicId(currentPublicId);
+    }
+
+    setValue(`variants.${index}.imageUrl`, "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`variants.${index}.imagePublicId`, "", { shouldDirty: true });
+    clearErrors(`variants.${index}.imageUrl`);
+  };
+
+  const handleRemoveVariant = (index: number) => {
+    const currentPublicId = getValues(
+      `variants.${index}.imagePublicId`,
+    )?.trim();
+
+    if (currentPublicId) {
+      releasePublicId(currentPublicId);
+    }
+
+    remove(index);
   };
 
   const rootError = errors.root?.message;
@@ -287,6 +433,7 @@ export function ProductFormPage() {
     <div className="space-y-6">
       <Link
         to="/admin/productos"
+        onClick={releasePendingUploads}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 transition-colors hover:text-ink-900"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -313,6 +460,8 @@ export function ProductFormPage() {
         </CardHeader>
         <CardContent>
           <form className="space-y-5" onSubmit={onSubmit} noValidate>
+            <input type="hidden" {...register("imageUrl")} />
+            <input type="hidden" {...register("imagePublicId")} />
             {rootError && (
               <div
                 className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -326,6 +475,7 @@ export function ProductFormPage() {
               label="Nombre"
               htmlFor="product-name"
               error={errors.name?.message}
+              info="Se muestra en el catálogo, el carrito y los pedidos. Máximo 120 caracteres."
               required
             >
               <Input
@@ -342,7 +492,7 @@ export function ProductFormPage() {
                 label="Precio"
                 htmlFor="product-price"
                 error={errors.price?.message}
-                hint="Mayor a 0, hasta 2 decimales."
+                info="Es el precio base del producto: mayor a 0 y hasta 2 decimales. Si agregás opciones sin precio propio, usan este precio."
                 required
               >
                 <Input
@@ -358,7 +508,7 @@ export function ProductFormPage() {
                 label="Stock"
                 htmlFor="product-stock"
                 error={errors.stock?.message}
-                hint="Unidades disponibles."
+                info="Es el stock base: unidades disponibles cuando el producto no tiene opciones. Si agregás opciones, el stock se controla por cada opción."
                 required
               >
                 <Input
@@ -376,6 +526,8 @@ export function ProductFormPage() {
                 label="Categoría"
                 htmlFor="product-category"
                 error={errors.categoryId?.message}
+                info="Agrupa el producto en el catálogo y en los filtros de la tienda."
+                infoAlign="right"
                 required
               >
                 <Select
@@ -415,9 +567,9 @@ export function ProductFormPage() {
               label="Imagen del producto"
               htmlFor="product-image-upload"
               error={errors.imageUrl?.message}
-              hint="Opcional. JPEG, PNG o WebP hasta 5 MB; se optimiza a 1200 px. También podés pegar una URL manual."
+              info="Opcional. JPEG, PNG o WebP hasta 5 MB; se optimiza a 1200 px y se guarda en Cloudinary. Es la imagen principal y el respaldo de las opciones sin imagen."
             >
-              <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+              <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-center">
                 <div className="aspect-video overflow-hidden rounded-xl border border-line bg-ink-50 sm:aspect-square">
                   <ProductImage
                     src={imageUrl}
@@ -425,7 +577,7 @@ export function ProductFormPage() {
                   />
                 </div>
 
-                <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={imageInputRef}
                     id="product-image-upload"
@@ -436,46 +588,28 @@ export function ProductFormPage() {
                     onChange={(event) => void handleImageSelected(event)}
                   />
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={isUploading}
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                    {isUploading ? "Subiendo..." : "Subir imagen"}
+                  </Button>
+
+                  {imageUrl && !isUploading && (
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
-                      disabled={isUploading}
-                      onClick={() => imageInputRef.current?.click()}
+                      onClick={handleRemoveImage}
                     >
-                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                      {isUploading ? "Subiendo..." : "Subir imagen"}
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Quitar imagen
                     </Button>
-
-                    {imageUrl && !isUploading && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleRemoveImage}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        Quitar imagen
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="product-image"
-                      className="block text-xs font-medium text-ink-600"
-                    >
-                      O pegá una URL manual
-                    </label>
-                    <Input
-                      id="product-image"
-                      type="url"
-                      inputMode="url"
-                      placeholder="https://..."
-                      {...register("imageUrl")}
-                    />
-                  </div>
+                  )}
                 </div>
               </div>
             </Field>
@@ -484,6 +618,7 @@ export function ProductFormPage() {
               label="Descripción"
               htmlFor="product-description"
               error={errors.description?.message}
+              info="Detalles y características que se muestran en la página del producto. Máximo 2000 caracteres."
               required
             >
               <Textarea
@@ -526,74 +661,166 @@ export function ProductFormPage() {
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {fields.map((field, index) => (
-                    <div
-                      key={field.id}
-                      className="grid gap-3 rounded-xl border border-line bg-surface p-3 sm:grid-cols-[1fr_150px_120px_auto] sm:items-end"
-                    >
-                      <Field
-                        label="Nombre de la opción"
-                        htmlFor={`variant-name-${index}`}
-                        error={errors.variants?.[index]?.name?.message}
-                        required
+                  {fields.map((field, index) => {
+                    const variantImageUrl =
+                      watchedVariants[index]?.imageUrl ?? "";
+
+                    return (
+                      <div
+                        key={field.id}
+                        className="space-y-3 rounded-xl border border-line bg-surface p-3"
                       >
-                        <Input
-                          id={`variant-name-${index}`}
-                          type="text"
-                          maxLength={80}
-                          placeholder="Ej.: Talle M"
-                          {...register(`variants.${index}.name`)}
+                        <div className="grid gap-3 sm:grid-cols-[1fr_150px_120px_auto] sm:items-start">
+                          <Field
+                            label="Nombre de la opción"
+                            htmlFor={`variant-name-${index}`}
+                            error={errors.variants?.[index]?.name?.message}
+                            info="Nombre visible de la opción, por ejemplo Talle M o Color rojo. Debe ser único dentro del producto."
+                            required
+                          >
+                            <Input
+                              id={`variant-name-${index}`}
+                              type="text"
+                              maxLength={80}
+                              placeholder="Ej.: Talle M"
+                              {...register(`variants.${index}.name`)}
+                            />
+                          </Field>
+                          <Field
+                            label="Precio propio"
+                            htmlFor={`variant-price-${index}`}
+                            error={errors.variants?.[index]?.price?.message}
+                            info="Opcional. Si lo dejás vacío, la opción usa el precio base del producto. Si cargás un valor, reemplaza al precio base para esta opción."
+                          >
+                            <Input
+                              id={`variant-price-${index}`}
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="Vacío = base"
+                              {...register(`variants.${index}.price`)}
+                            />
+                          </Field>
+                          <Field
+                            label="Stock"
+                            htmlFor={`variant-stock-${index}`}
+                            error={errors.variants?.[index]?.stock?.message}
+                            info="Unidades disponibles solo para esta opción. Reemplaza al stock base del producto."
+                            infoAlign="right"
+                            required
+                          >
+                            <Input
+                              id={`variant-stock-${index}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              step={1}
+                              {...register(`variants.${index}.stock`)}
+                            />
+                          </Field>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-10 text-red-600 hover:bg-red-50 hover:text-red-700 sm:mt-[26px]"
+                            aria-label={`Quitar opción ${index + 1}`}
+                            onClick={() => handleRemoveVariant(index)}
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            Quitar
+                          </Button>
+                        </div>
+
+                        <input
+                          type="hidden"
+                          {...register(`variants.${index}.imageUrl`)}
                         />
-                      </Field>
-                      <Field
-                        label="Precio propio"
-                        htmlFor={`variant-price-${index}`}
-                        error={errors.variants?.[index]?.price?.message}
-                        hint="Vacío = base"
-                      >
-                        <Input
-                          id={`variant-price-${index}`}
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="Opcional"
-                          {...register(`variants.${index}.price`)}
+                        <input
+                          type="hidden"
+                          {...register(`variants.${index}.imagePublicId`)}
                         />
-                      </Field>
-                      <Field
-                        label="Stock"
-                        htmlFor={`variant-stock-${index}`}
-                        error={errors.variants?.[index]?.stock?.message}
-                        required
-                      >
-                        <Input
-                          id={`variant-stock-${index}`}
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          step={1}
-                          {...register(`variants.${index}.stock`)}
-                        />
-                      </Field>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-10 text-red-600 hover:bg-red-50 hover:text-red-700"
-                        aria-label={`Quitar opción ${index + 1}`}
-                        onClick={() => remove(index)}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        Quitar
-                      </Button>
-                    </div>
-                  ))}
+
+                        <Field
+                          label="Imagen de la opción"
+                          htmlFor={`variant-image-upload-${index}`}
+                          error={
+                            errors.variants?.[index]?.imageUrl?.message
+                          }
+                          info="Opcional. JPEG, PNG o WebP hasta 5 MB; se optimiza a 1200 px y se guarda en Cloudinary. Si no cargás una imagen, se usa la imagen principal del producto."
+                        >
+                          <div className="grid gap-3 sm:grid-cols-[64px_1fr] sm:items-center">
+                            <div className="h-16 w-16 overflow-hidden rounded-lg border border-line bg-ink-50">
+                              <ProductImage
+                                src={variantImageUrl}
+                                alt={`Vista previa de la opción ${index + 1}`}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                id={`variant-image-upload-${index}`}
+                                type="file"
+                                accept={IMAGE_UPLOAD_ACCEPT}
+                                className="sr-only"
+                                disabled={isUploading}
+                                onChange={(event) =>
+                                  void handleVariantImageSelected(
+                                    index,
+                                    event,
+                                  )
+                                }
+                              />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={isUploading}
+                                aria-label={`Subir imagen de la opción ${index + 1}`}
+                                onClick={() =>
+                                  document
+                                    .getElementById(
+                                      `variant-image-upload-${index}`,
+                                    )
+                                    ?.click()
+                                }
+                              >
+                                <ImagePlus
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                                {isUploading ? "Subiendo..." : "Subir imagen"}
+                              </Button>
+
+                              {variantImageUrl && !isUploading && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`Quitar imagen de la opción ${index + 1}`}
+                                  onClick={() =>
+                                    handleRemoveVariantImage(index)
+                                  }
+                                >
+                                  <Trash2
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                  Quitar imagen
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </Field>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
 
             <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
               <Button asChild variant="secondary">
-                <Link to="/admin/productos">Cancelar</Link>
+                <Link to="/admin/productos" onClick={releasePendingUploads}>
+                  Cancelar
+                </Link>
               </Button>
               <Button type="submit" disabled={isPending || isUploading}>
                 {isPending

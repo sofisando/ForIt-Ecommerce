@@ -7,13 +7,21 @@ import {
   Money,
   Variant,
   type VariantRepository,
+  type ImageUploadRepository,
 } from "@forit/domain";
 import { CreateProductDTO } from "@app/DTOs/index.js";
 import { assertUniqueVariantNames } from "./variant-inputs.js";
+import {
+  assertPendingUpload,
+  assertUniquePendingPublicIds,
+  consumePendingUploads,
+  normalizeImageUrl,
+} from "./product-image.js";
 
 interface CreateProductDeps {
   productRepository: ProductRepository;
   variantRepository: VariantRepository;
+  imageUploadRepository: ImageUploadRepository;
 }
 
 interface CreateProductsPayload {
@@ -22,10 +30,9 @@ interface CreateProductsPayload {
 }
 
 export async function createProduct(
-  { productRepository, variantRepository }: CreateProductDeps,
-  { actor, dto }: CreateProductsPayload
+  { productRepository, variantRepository, imageUploadRepository }: CreateProductDeps,
+  { actor, dto }: CreateProductsPayload,
 ): Promise<Product> {
-
   if (actor.role !== UserRole.ADMIN) {
     throw new UnauthorizedError();
   }
@@ -33,19 +40,46 @@ export async function createProduct(
   const variantInputs = dto.variants ?? [];
   assertUniqueVariantNames(variantInputs);
 
+  const productImageUrl = dto.imageUrl.trim();
+  const productImagePublicId = await assertPendingUpload(
+    imageUploadRepository,
+    dto.imagePublicId,
+    productImageUrl,
+  );
+
+  const resolvedVariants = [];
+
+  for (const input of variantInputs) {
+    const imageUrl = normalizeImageUrl(input.imageUrl);
+    const imagePublicId = await assertPendingUpload(
+      imageUploadRepository,
+      input.imagePublicId,
+      imageUrl,
+    );
+
+    resolvedVariants.push({ input, imageUrl, imagePublicId });
+  }
+
+  const usedPublicIds = [
+    productImagePublicId,
+    ...resolvedVariants.map((variant) => variant.imagePublicId),
+  ];
+  assertUniquePendingPublicIds(usedPublicIds);
+
   const product = new Product(
     crypto.randomUUID(),
     dto.name,
     dto.description,
-    dto.imageUrl,
+    productImageUrl,
     new Money(dto.price),
     dto.categoryId,
     dto.stock ?? 0,
+    productImagePublicId,
   );
 
   await productRepository.save(product);
 
-  for (const input of variantInputs) {
+  for (const { input, imageUrl, imagePublicId } of resolvedVariants) {
     const variant = new Variant({
       id: crypto.randomUUID(),
       productId: product.id,
@@ -54,10 +88,14 @@ export async function createProduct(
         ? null
         : new Money(input.price),
       stock: input.stock,
+      imageUrl,
+      imagePublicId,
     });
 
     await variantRepository.save(variant);
   }
+
+  await consumePendingUploads(imageUploadRepository, usedPublicIds);
 
   return product;
 }

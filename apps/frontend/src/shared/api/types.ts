@@ -24,6 +24,7 @@ export interface ProductVariant {
   finalPrice: number;
   discount: ProductDiscount | null;
   stock: number;
+  imageUrl: string | null;
 }
 
 export interface Product {

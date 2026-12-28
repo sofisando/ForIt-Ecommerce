@@ -5,8 +5,10 @@ import {
   UnauthorizedError,
   UserRole,
 } from "@forit/domain";
+import { MockedImageUploadRepository } from "@infra/repos/mocks/mock-image-upload-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/index.js";
 import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
+import { MockImageStorage } from "@infra/services/mocks/mock-image-storage.js";
 import { describe, expect, test } from "vitest";
 import { updateProduct } from "./update-product.js";
 
@@ -22,9 +24,11 @@ describe("editProduct", async () => {
     }),
   ]);
   const variantRepository = new MockedVariantRepository();
+  const imageStorage = new MockImageStorage();
+  const imageUploadRepository = new MockedImageUploadRepository();
   test("When edit a product you should update info product", async () => {
     const result = await updateProduct(
-      { productRepository, variantRepository },
+      { productRepository, variantRepository, imageStorage, imageUploadRepository },
       {
         actor: { userId: "user-1", role: UserRole.ADMIN },
         id: "1",
@@ -42,7 +46,7 @@ describe("editProduct", async () => {
   test("Should return error if product not found", async () => {
     await expect(
       updateProduct(
-        { productRepository, variantRepository },
+        { productRepository, variantRepository, imageStorage, imageUploadRepository },
         {
           actor: { userId: "user-1", role: UserRole.ADMIN },
           id: "999",
@@ -55,7 +59,7 @@ describe("editProduct", async () => {
   test("Should return error if user is not ADMIN", async () => {
    await expect(
       updateProduct(
-        { productRepository, variantRepository },
+        { productRepository, variantRepository, imageStorage, imageUploadRepository },
         {
           actor: { userId: "user-1", role: UserRole.CLIENT },
           id: "1",

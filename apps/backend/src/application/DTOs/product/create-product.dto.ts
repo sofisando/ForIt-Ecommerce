@@ -4,6 +4,7 @@ export interface CreateProductDTO {
   name: string;
   description: string;
   imageUrl: string;
+  imagePublicId?: string | null | undefined;
   price: number;
   stock?: number | undefined;
   categoryId: string;

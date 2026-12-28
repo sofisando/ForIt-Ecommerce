@@ -1,4 +1,5 @@
 import {
+  ImageDeleteError,
   ImageStorageNotConfiguredError,
   ImageUploadError,
   type ImageStorage,
@@ -18,6 +19,12 @@ const PRODUCT_IMAGE_SIZE = 1200;
 
 export class UnconfiguredImageStorage implements ImageStorage {
   async uploadImage(_input: ImageUploadInput): Promise<UploadedImage> {
+    throw new ImageStorageNotConfiguredError(
+      "Cloudinary environment variables are not configured",
+    );
+  }
+
+  async deleteImage(_publicId: string): Promise<void> {
     throw new ImageStorageNotConfiguredError(
       "Cloudinary environment variables are not configured",
     );
@@ -76,7 +83,7 @@ export class CloudinaryImageStorage implements ImageStorage {
         ],
       });
 
-      return { url };
+      return { url, publicId: result.public_id };
     } catch (error) {
       if (error instanceof ImageStorageNotConfiguredError) {
         throw error;
@@ -84,6 +91,19 @@ export class CloudinaryImageStorage implements ImageStorage {
 
       throw new ImageUploadError(
         error instanceof Error ? error.message : "Cloudinary upload failed",
+      );
+    }
+  }
+
+  async deleteImage(publicId: string): Promise<void> {
+    try {
+      await cloudinary.uploader.destroy(publicId, {
+        resource_type: "image",
+        invalidate: true,
+      });
+    } catch (error) {
+      throw new ImageDeleteError(
+        error instanceof Error ? error.message : "Cloudinary deletion failed",
       );
     }
   }

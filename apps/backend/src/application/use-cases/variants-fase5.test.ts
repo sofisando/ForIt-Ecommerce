@@ -20,8 +20,10 @@ import {
 import { Money } from "@forit/domain/dist/ValueObjects/Money.js";
 import { ProductMapper } from "@infra/mappers/product.mapper.js";
 import { MockedDiscountRepository } from "@infra/repos/mocks/mock-discount-repo.js";
+import { MockedImageUploadRepository } from "@infra/repos/mocks/mock-image-upload-repo.js";
 import { MockedProductRepository } from "@infra/repos/mocks/mock-product-repo.js";
 import { MockedVariantRepository } from "@infra/repos/mocks/mock-variant-repo.js";
+import { MockImageStorage } from "@infra/services/mocks/mock-image-storage.js";
 import { describe, expect, test } from "vitest";
 import { addItemToCart } from "./cart/addItemToCart.js";
 import { removeCartItem } from "./cart/removeCartItem.js";
@@ -92,9 +94,10 @@ describe("product variants Fase 5", () => {
   test("creates a product with variants, including base-price fallback and override price", async () => {
     const productRepository = new MockedProductRepository([]);
     const variantRepository = new MockedVariantRepository();
+    const imageUploadRepository = new MockedImageUploadRepository();
 
     const product = await createProduct(
-      { productRepository, variantRepository },
+      { productRepository, variantRepository, imageUploadRepository },
       {
         actor: ADMIN,
         dto: {
@@ -125,6 +128,7 @@ describe("product variants Fase 5", () => {
     const deps = {
       productRepository: new MockedProductRepository([]),
       variantRepository: new MockedVariantRepository(),
+      imageUploadRepository: new MockedImageUploadRepository(),
     };
     const baseDto = {
       name: "Remera",
@@ -179,9 +183,11 @@ describe("product variants Fase 5", () => {
     });
     const productRepository = new MockedProductRepository([product]);
     const variantRepository = new MockedVariantRepository([keep, remove]);
+    const imageStorage = new MockImageStorage();
+    const imageUploadRepository = new MockedImageUploadRepository();
 
     await updateProduct(
-      { productRepository, variantRepository },
+      { productRepository, variantRepository, imageStorage, imageUploadRepository },
       {
         actor: ADMIN,
         id: "p1",
@@ -201,7 +207,7 @@ describe("product variants Fase 5", () => {
 
     await expect(
       updateProduct(
-        { productRepository, variantRepository },
+        { productRepository, variantRepository, imageStorage, imageUploadRepository },
         {
           actor: ADMIN,
           id: "p1",
@@ -407,6 +413,7 @@ describe("product variants Fase 5", () => {
         finalPrice: 90,
         discount: { id: "offer", name: "10%", type: DiscountType.PERCENTAGE, value: 10 },
         stock: 2,
+        imageUrl: null,
       },
       {
         id: "v2",
@@ -416,6 +423,7 @@ describe("product variants Fase 5", () => {
         finalPrice: 108,
         discount: { id: "offer", name: "10%", type: DiscountType.PERCENTAGE, value: 10 },
         stock: 3,
+        imageUrl: null,
       },
     ]);
   });
