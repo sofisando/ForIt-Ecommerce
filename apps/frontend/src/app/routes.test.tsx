@@ -93,6 +93,23 @@ const FAVORITE_PRODUCT = {
   categoryId: "c1",
 };
 
+const OFFER_PRODUCT = {
+  id: "p-offer",
+  name: "Zapatillas Oferta",
+  description: "Producto con descuento.",
+  imageUrl: "",
+  price: 200,
+  finalPrice: 160,
+  discount: {
+    id: "discount-1",
+    name: "Promo 20%",
+    type: "PERCENTAGE" as const,
+    value: 20,
+  },
+  stock: 5,
+  categoryId: "c1",
+};
+
 function json(status: number, body?: unknown) {
   return {
     ok: status >= 200 && status < 300,
@@ -109,9 +126,17 @@ interface MockOptions {
   me: { status: number; body?: unknown };
   loginAs?: typeof ADMIN | typeof CLIENT;
   categories?: unknown;
+  products?: unknown;
+  bestSellers?: unknown;
 }
 
-function setupFetch({ me, loginAs, categories }: MockOptions) {
+function setupFetch({
+  me,
+  loginAs,
+  categories,
+  products,
+  bestSellers,
+}: MockOptions) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url =
       typeof input === "string"
@@ -182,7 +207,12 @@ function setupFetch({ me, loginAs, categories }: MockOptions) {
         createdAt: "2026-12-23T12:00:00.000Z",
       });
     }
-    if (path.endsWith("/products")) return json(200, emptyPage());
+    if (path.endsWith("/products/best-sellers")) {
+      return json(200, { items: bestSellers ?? [] });
+    }
+    if (path.endsWith("/products")) {
+      return json(200, products ?? emptyPage());
+    }
     if (path.endsWith("/categories")) {
       return json(200, categories ?? emptyPage(100));
     }
@@ -353,6 +383,66 @@ describe("rutas y control de acceso", () => {
       }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/admin");
+  });
+
+  it("muestra carruseles en el home y filtro lateral en resultados", async () => {
+    fetchMock.mockImplementation(
+      setupFetch({
+        me: { status: 401 },
+        categories: {
+          items: [
+            { id: "c1", name: "Ropa" },
+            { id: "c2", name: "Calzado" },
+          ],
+          total: 2,
+          page: 1,
+          limit: 100,
+        },
+        products: {
+          items: [OFFER_PRODUCT],
+          total: 1,
+          page: 1,
+          limit: 100,
+        },
+        bestSellers: [OFFER_PRODUCT],
+      }),
+    );
+    const router = renderAt("/");
+
+    expect(
+      await screen.findByRole("heading", { name: "Lo más vendido" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ofertas" }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("link")
+        .some((link) => link.getAttribute("href") === "/?cat=c1#catalogo"),
+    ).toBe(true);
+    expect(
+      screen.queryByRole("heading", { name: "Catálogo" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Precio mínimo")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Todas$/i }),
+    ).not.toBeInTheDocument();
+
+    await router.navigate("/?cat=c1#catalogo");
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Lo más vendido" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ropa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Buscar productos"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Precio mínimo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Precio máximo")).toBeInTheDocument();
   });
 
   it("CLIENT puede ver sus pedidos", async () => {

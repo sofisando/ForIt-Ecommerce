@@ -267,6 +267,7 @@ Estados posibles: `PENDING`, `ACCEPTED`, `READY`, `CANCELED`, `DELIVERED`.
 | Método | Ruta | Auth | Entrada | Respuesta |
 |---|---|---|---|---|
 | `GET` | `/products` | Público | query: `page`, `limit`, `search`, `categoryId`, `minPrice`, `maxPrice` | `200` paginado de `ProductResponseDTO` |
+| `GET` | `/products/best-sellers` | Público | query: `limit` (entero `1..20`, default `8`) | `200` `{ items: ProductResponseDTO[] }` |
 | `GET` | `/products/getById/:id` | Público | param `id` | `200` `ProductResponseDTO` / `404` |
 | `POST` | `/products/create` | `ADMIN` | body `CreateProductDTO` | `201` `ProductResponseDTO` |
 | `PATCH` | `/products/update/:id` | `ADMIN` | param `id`, body parcial | `200` `ProductResponseDTO` / `404` |
@@ -309,6 +310,7 @@ Reglas de validación destacadas:
 - No se admiten videos.
 - `PATCH`: todos los campos son opcionales, pero se exige al menos uno.
 - Filtros: `search` busca en nombre y descripción (case-insensitive); `minPrice` no puede ser mayor que `maxPrice`.
+- `GET /products/best-sellers`: ranking real calculado sumando `quantity` de `OrderItem` de pedidos con estado distinto de `CANCELED` (snapshot del producto), ordenado de mayor a menor ventas y desempatado por `productId`. Devuelve solo productos que siguen existiendo, con ofertas activas/variantes aplicadas igual que `GET /products`; si no hay ventas responde `{ "items": [] }`.
 
 ## Categorías (`/categories`)
 

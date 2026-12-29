@@ -4,6 +4,7 @@ import type {
   Paginated,
   Product,
   ProductFilters,
+  ProductListResponse,
 } from "@/shared/api/types";
 
 function buildQuery(filters: ProductFilters): string {
@@ -28,6 +29,12 @@ export function getProducts(
   filters: ProductFilters = {},
 ): Promise<Paginated<Product>> {
   return api.get<Paginated<Product>>(`/products${buildQuery(filters)}`);
+}
+
+export function getBestSellers(limit = 8): Promise<ProductListResponse> {
+  return api.get<ProductListResponse>(
+    `/products/best-sellers?limit=${limit}`,
+  );
 }
 
 export function getProductById(id: string): Promise<Product> {

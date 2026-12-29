@@ -13,6 +13,7 @@ export const queryKeys = {
   adminOrders: (filters: OrderFilters) =>
     ["admin", "orders", filters] as const,
   products: (filters: ProductFilters) => ["products", filters] as const,
+  bestSellers: (limit: number) => ["products", "best-sellers", limit] as const,
   product: (id: string) => ["product", id] as const,
   categories: ["categories"] as const,
   adminProducts: (filters: ProductFilters) =>

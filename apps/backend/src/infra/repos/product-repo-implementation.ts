@@ -32,6 +32,30 @@ export class ProductRepositoryPrisma implements ProductRepository {
     return results.map(ProductMapper.toDomain);
   }
 
+  async getBestSellers(limit: number): Promise<Product[]> {
+    const rows = await this.db.$queryRaw<{ productId: string }[]>`
+      SELECT oi.snapshot->>'productId' AS "productId"
+      FROM "OrderItem" oi
+      INNER JOIN "Order" o ON o.id = oi."orderId"
+      WHERE o.state <> 'CANCELED'
+        AND oi.snapshot->>'productId' IS NOT NULL
+      GROUP BY oi.snapshot->>'productId'
+      ORDER BY SUM(oi.quantity) DESC, oi.snapshot->>'productId' ASC
+      LIMIT ${limit}
+    `;
+
+    if (rows.length === 0) return [];
+
+    const products = await this.getByIds(rows.map((row) => row.productId));
+    const productsById = new Map(
+      products.map((product) => [product.id, product]),
+    );
+
+    return rows
+      .map((row) => productsById.get(row.productId))
+      .filter((product): product is Product => product !== undefined);
+  }
+
   async getAll(
     filters: any,
     { skip, take }: PaginationOptions,

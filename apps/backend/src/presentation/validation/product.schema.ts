@@ -28,6 +28,15 @@ export const getProductsQuerySchema = paginationQuerySchema
     },
   );
 
+export const getBestSellersQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int("limit must be an integer")
+    .min(1, "limit must be greater than or equal to 1")
+    .max(20, "limit must be less than or equal to 20")
+    .default(8),
+});
+
 export const productIdParamSchema = idParamSchema;
 
 const imageUrlSchema = z

@@ -170,6 +170,10 @@ export interface ProductFilters {
   maxPrice?: number;
 }
 
+export interface ProductListResponse {
+  items: Product[];
+}
+
 export interface Discount {
   id: string;
   name: string;

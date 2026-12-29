@@ -14,7 +14,7 @@ export function ProductCard({ product, categoryName }: ProductCardProps) {
   const hasVariants = (product.variants?.length ?? 0) > 0;
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-within:-translate-y-0.5">
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-within:-translate-y-0.5">
       <FavoriteButton
         product={product}
         className="absolute right-3 top-3 z-10"

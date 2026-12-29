@@ -3,12 +3,13 @@
 
 import { Router } from "express";
 import { UserRole } from "@forit/domain";
-import { createProductController, deleteProductController, getProductByIdController, getProductsController, updateProductController } from "../controllers/product.controller.js";
+import { createProductController, deleteProductController, getBestSellersController, getProductByIdController, getProductsController, updateProductController } from "../controllers/product.controller.js";
 import { authMiddleware, requireRole } from "@presentation/controllers/middleware/index.js";
 
 const router = Router();
 
 router.get("/", getProductsController);
+router.get("/best-sellers", getBestSellersController);
 router.get("/getById/:id", getProductByIdController);
 
 //protected

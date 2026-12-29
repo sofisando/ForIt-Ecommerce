@@ -6,6 +6,7 @@ import {
   createDiscountSchema,
   createProductSchema,
   createUserSchema,
+  getBestSellersQuerySchema,
   getDiscountsQuerySchema,
   getOrdersQuerySchema,
   getProductsQuerySchema,
@@ -57,6 +58,19 @@ describe("product validation", () => {
       getProductsQuerySchema.safeParse({ minPrice: "500", maxPrice: "100" })
         .success,
     ).toBe(false);
+  });
+
+  test("validates best sellers limit", () => {
+    expect(getBestSellersQuerySchema.parse({})).toEqual({ limit: 8 });
+    expect(getBestSellersQuerySchema.parse({ limit: "5" })).toEqual({
+      limit: 5,
+    });
+    expect(getBestSellersQuerySchema.safeParse({ limit: "0" }).success).toBe(
+      false,
+    );
+    expect(getBestSellersQuerySchema.safeParse({ limit: "21" }).success).toBe(
+      false,
+    );
   });
 
   test("accepts empty imageUrl and rejects invalid prices", () => {

@@ -1,7 +1,9 @@
 import { Request, Response } from "express";
+import type { Product } from "@forit/domain";
 import {
   createProduct,
   deleteProduct,
+  getBestSellers,
   getProductById,
   getProducts,
   updateProduct,
@@ -17,10 +19,33 @@ import { ProductMapper } from "@infra/mappers/product.mapper.js";
 import {
   createProductSchema,
   deleteProductParamSchema,
+  getBestSellersQuerySchema,
   getProductByIdParamSchema,
   getProductsQuerySchema,
   updateProductSchema,
 } from "@presentation/validation/index.js";
+
+async function mapProductsForResponse(products: Product[]) {
+  const now = new Date();
+  const discounts = await discountRepository.getActiveAt(now);
+  const productIds = products.map((product) => product.id);
+  const variants = await variantRepository.getByProductIds(productIds);
+  const variantsByProduct = new Map<string, typeof variants>();
+
+  for (const variant of variants) {
+    const list = variantsByProduct.get(variant.productId) ?? [];
+    list.push(variant);
+    variantsByProduct.set(variant.productId, list);
+  }
+
+  return products.map((product) =>
+    ProductMapper.toResponseDTO(product, {
+      variants: variantsByProduct.get(product.id) ?? [],
+      discounts,
+      now,
+    }),
+  );
+}
 
 export const getProductsController = async (req: Request, res: Response) => {
   const dto = getProductsQuerySchema.parse(req.query);
@@ -32,27 +57,18 @@ export const getProductsController = async (req: Request, res: Response) => {
     dto,
   );
 
-  const now = new Date();
-  const discounts = await discountRepository.getActiveAt(now);
-  const productIds = result.items.map((product) => product.id);
-  const variants = await variantRepository.getByProductIds(productIds);
-  const variantsByProduct = new Map<string, typeof variants>();
-
-  for (const variant of variants) {
-    const list = variantsByProduct.get(variant.productId) ?? [];
-    list.push(variant);
-    variantsByProduct.set(variant.productId, list);
-  }
-
   res.status(200).json({
     ...result,
-    items: result.items.map((product) =>
-      ProductMapper.toResponseDTO(product, {
-        variants: variantsByProduct.get(product.id) ?? [],
-        discounts,
-        now,
-      }),
-    ),
+    items: await mapProductsForResponse(result.items),
+  });
+};
+
+export const getBestSellersController = async (req: Request, res: Response) => {
+  const dto = getBestSellersQuerySchema.parse(req.query);
+  const products = await getBestSellers({ productRepository }, dto);
+
+  res.status(200).json({
+    items: await mapProductsForResponse(products),
   });
 };
 

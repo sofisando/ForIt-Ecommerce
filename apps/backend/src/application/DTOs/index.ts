@@ -1,6 +1,7 @@
 export * from './pagination.dto.js';
 
 export * from './product/create-product.dto.js';
+export * from './product/get-best-sellers.dto.js';
 export * from './product/delete-product.dto.js';
 export * from './product/getById-product.dto.js';
 export * from './product/update-product.dto.js';
